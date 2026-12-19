@@ -1,30 +1,35 @@
-import { extname } from "node:path";
 import { Box, Text } from "ink";
-import { printable, type Track } from "../library/scan.js";
+import type { Media } from "../player/media.js";
 import type { UpnpDevice } from "../upnp/description.js";
 import { Menu, type MenuItem } from "./Menu.js";
 import type { Playback } from "./usePlayer.js";
 
 interface Props {
-	track: Track;
+	media: Media;
+	/** Label and value of what is known about it. */
+	rows: [label: string, value: string][];
 	/** Devices that can play music, the favorite first. */
 	renderers: UpnpDevice[];
 	playback: Playback;
+	/** One more menu entry. */
+	action?: { label: string; onSelect: () => void };
 	onBack: () => void;
 }
 
 // Devices use their UDN as value, which never looks like this.
 const PAUSE = "pause";
 const STOP = "stop";
+const ACTION = "action";
 
-export function TrackDetails({ track, renderers, playback, onBack }: Props) {
+export function MediaDetails({
+	media,
+	rows,
+	renderers,
+	playback,
+	action,
+	onBack,
+}: Props) {
 	const { player, current } = playback;
-
-	const rows = [
-		["Location", track.location],
-		["Format", extname(track.path).slice(1).toUpperCase()],
-		["File", printable(track.path)],
-	] as const;
 
 	const items: MenuItem<string>[] = renderers.map((device) => ({
 		value: device.udn,
@@ -37,15 +42,17 @@ export function TrackDetails({ track, renderers, playback, onBack }: Props) {
 		);
 	}
 
+	if (action) items.push({ value: ACTION, label: action.label });
+
 	return (
 		<Box flexDirection="column">
-			<Text bold>{track.title}</Text>
+			<Text bold>{media.title}</Text>
 			{rows.map(([label, value]) => (
 				<Box key={label}>
 					<Box width={14} flexShrink={0}>
 						<Text dimColor>{label}</Text>
 					</Box>
-					<Text>{value}</Text>
+					<Text wrap="truncate">{value}</Text>
 				</Box>
 			))}
 			<Box marginTop={1} flexDirection="column">
@@ -54,13 +61,14 @@ export function TrackDetails({ track, renderers, playback, onBack }: Props) {
 				)}
 				<Menu
 					items={items}
-					rowsAbove={5}
+					rowsAbove={rows.length + 2}
 					onSelect={(value) => {
 						if (value === PAUSE) player.togglePause();
 						else if (value === STOP) player.stop();
+						else if (value === ACTION) action?.onSelect();
 						else {
 							const device = renderers.find((d) => d.udn === value);
-							if (device) player.play(track, device);
+							if (device) player.play(media, device);
 						}
 					}}
 					onBack={onBack}

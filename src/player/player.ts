@@ -1,11 +1,10 @@
-import { audioType } from "../library/audio.js";
-import type { Track } from "../library/scan.js";
 import { AvTransport } from "../upnp/avtransport.js";
 import type { UpnpDevice } from "../upnp/description.js";
-import { serveTrack, type TrackServer } from "./server.js";
+import type { Media } from "./media.js";
+import type { MediaServer } from "./server.js";
 
 export interface NowPlaying {
-	track: Track;
+	media: Media;
 	device: UpnpDevice;
 	status: "starting" | "playing" | "paused";
 	/** In seconds. */
@@ -23,9 +22,11 @@ export interface PlayerState {
 interface Session {
 	now: NowPlaying;
 	transport?: AvTransport;
-	server?: TrackServer;
-	/** The device has our track, so it must be stopped at the end. */
+	server?: MediaServer;
+	/** The device has our media, so it must be stopped at the end. */
 	loaded: boolean;
+	/** We paused a live stream by stopping it, so that is not the end. */
+	suspended?: boolean;
 	startedAt: number;
 	failedPolls: number;
 	/** Set until sent to the device; repeated key presses are sent as one. */
@@ -37,7 +38,7 @@ const POLL_MS = 1000;
 const START_TIMEOUT_MS = 15_000;
 const MAX_FAILED_POLLS = 3;
 
-/** Plays one local track at a time on a UPnP device. */
+/** Plays one track or radio station at a time on a UPnP device. */
 export class Player {
 	readonly #onChange: (state: PlayerState) => void;
 	#session: Session | undefined;
@@ -49,10 +50,10 @@ export class Player {
 		this.#onChange = onChange;
 	}
 
-	play(track: Track, device: UpnpDevice): void {
+	play(media: Media, device: UpnpDevice): void {
 		const previous = this.#session;
 		const session: Session = {
-			now: { track, device, status: "starting" },
+			now: { media, device, status: "starting" },
 			loaded: false,
 			startedAt: Date.now(),
 			failedPolls: 0,
@@ -69,10 +70,23 @@ export class Player {
 		const session = this.#session;
 		if (!session) return;
 		this.#adjust(session, async (transport) => {
-			if (session.now.status === "playing") {
-				await transport.pause();
+			const { media, status } = session.now;
+			if (status === "playing") {
+				if (media.live) {
+					// Many devices can't pause a stream, and it would be outdated anyway.
+					await transport.stop();
+					session.suspended = true;
+				} else {
+					await transport.pause();
+				}
 				this.#update(session, { status: "paused" });
-			} else if (session.now.status === "paused") {
+			} else if (status === "paused" && media.live) {
+				await this.#load(session, transport);
+				await transport.play();
+				session.suspended = false;
+				session.startedAt = Date.now();
+				this.#update(session, { status: "starting" });
+			} else if (status === "paused") {
 				await transport.play();
 				this.#update(session, { status: "playing" });
 			}
@@ -82,7 +96,7 @@ export class Player {
 	/** Jumps forwards, or backwards if negative. */
 	seekBy(seconds: number): void {
 		const session = this.#session;
-		if (session?.now.position === undefined) return;
+		if (session?.now.position === undefined || session.now.media.live) return;
 		const { position, duration } = session.now;
 		const end = duration ? Math.max(0, duration - 1) : Infinity;
 		const target = Math.max(0, Math.min(end, position + seconds));
@@ -136,17 +150,24 @@ export class Player {
 	}
 
 	async #start(session: Session): Promise<void> {
-		const { track, device } = session.now;
-		const mimeType = audioType(track.path) ?? "application/octet-stream";
+		const { media, device } = session.now;
 		const transport = new AvTransport(device);
 		session.transport = transport;
-		session.server = await serveTrack(track.path, mimeType, transport.host);
+		session.server = await media.serve(transport.host);
+		// Connecting to a station can take a while.
+		if (this.#session !== session) return;
 		session.loaded = true;
-		await transport.load(session.server.url, track.title, mimeType);
+		await this.#load(session, transport);
 		if (this.#session !== session) return;
 		await transport.play();
 		session.startedAt = Date.now();
 		this.#schedulePoll(session);
+	}
+
+	async #load(session: Session, transport: AvTransport): Promise<void> {
+		const { title, mimeType, live } = session.now.media;
+		if (!session.server) return;
+		await transport.load(session.server.url, title, mimeType, live);
 	}
 
 	#schedulePoll(session: Session): void {
@@ -173,11 +194,13 @@ export class Player {
 			// Don't jump back to the old value while a change is on its way.
 			const progress = {
 				position: session.wantedPosition ?? info.position,
-				duration: info.duration,
+				duration: now.media.live ? undefined : info.duration,
 				volume: session.wantedVolume ?? volume,
 			};
 
-			if (started && uri && uri !== server.url) {
+			// Without the scheme, which some devices change.
+			const address = server.url.replace(/^http:/, "");
+			if (started && uri && !uri.endsWith(address)) {
 				// Somebody else took over the device: leave it alone.
 				session.loaded = false;
 				this.#finish(session);
@@ -189,7 +212,9 @@ export class Player {
 			} else if (state === "PAUSED_PLAYBACK") {
 				this.#update(session, { status: "paused", ...progress });
 			} else if (state === "STOPPED" || state === "NO_MEDIA_PRESENT") {
-				if (started) {
+				if (session.suspended) {
+					this.#update(session, { status: "paused" });
+				} else if (started) {
 					session.loaded = false;
 					this.#finish(session);
 					await this.#release(session);

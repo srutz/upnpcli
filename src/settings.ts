@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { z } from "zod";
+import { stationSchema } from "./radio/stations.js";
 
 const favoriteSchema = z.object({
 	udn: z.string(),
@@ -20,6 +21,8 @@ const settingsSchema = z.object({
 		.default({}),
 	/** Absolute paths of the local folders in the media library. */
 	musicFolders: z.array(z.string()).default([]),
+	/** Saved radio stations. */
+	stations: z.array(stationSchema).default([]),
 });
 
 export type Settings = z.infer<typeof settingsSchema>;

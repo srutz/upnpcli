@@ -2,7 +2,7 @@
 
 A terminal app to find and control the UPnP devices on your network, built with [Ink](https://github.com/vadimdemedes/ink).
 
-It currently finds devices, shows their details, lets you choose favorite devices for movies, music, photos and your media server, and keeps a searchable library of the music on your computer. It can play that music on the speakers and TVs on your network. Browsing media servers is not implemented yet.
+It currently finds devices, shows their details, lets you choose favorite devices for movies, music, photos and your media server, and keeps a searchable library of the music on your computer. It can play that music, and internet radio, on the speakers and TVs on your network. Browsing media servers is not implemented yet.
 
 ## Running
 
@@ -29,7 +29,7 @@ npm install -g .
 | `Enter` | Select |
 | `Esc` or `←` | Back |
 | `r` | Rescan the network, or the music folders in the media library |
-| `Tab` | Go to the player controls while music plays |
+| `Tab` | Go to the player controls |
 | `p` | Pause or resume the music |
 | `s` | Stop the music |
 | `q` | Quit |
@@ -48,16 +48,22 @@ Select a folder to remove it from the library; your files are never changed.
 
 Open a track in **Search music** and choose a device to play it on. Your favorite music device is listed first. One track plays at a time.
 
-While something plays, the player controls are shown at the bottom. Press `Tab` to use them, also from the search, and `Tab` or `Esc` to leave them again:
+The player controls are always shown at the bottom. While upnpcli plays nothing, they show and control the device it played on last, or else your favorite music device, even if another app started the playback. Press `Tab` to use them, also from the search, and `Tab` or `Esc` to leave them again:
 
 | Key | Action |
 | --- | --- |
-| `Space` | Pause or resume |
+| `Space` | Pause or resume; when stopped, play the last track or station again |
 | `←` `→` | Back / forward 10 seconds |
 | `↑` `↓` | Volume |
 | `s` | Stop |
 
 The device streams the file from your computer, so the music stops when you quit upnpcli, and a firewall must not block incoming connections from your network to Node.js. Files are sent as they are: whether a format plays depends on the device.
+
+### Internet radio
+
+**Internet radio** lists popular stations; type to search by name or genre. Open a station to play it on a device or to save it. To add a station that is not listed, paste the address of its stream or of its `.m3u` or `.pls` playlist into the search. Your saved stations are marked with ★ and listed first.
+
+Stations come from the community directory [Radio Browser](https://www.radio-browser.info), which receives your searches. The stream is relayed by your computer, so devices that can't play from HTTPS addresses work too, but the radio stops when you quit upnpcli. Pausing disconnects from the station; resuming continues with the live program. Stations that only offer HLS are not listed.
 
 ### Controlling a device
 
@@ -65,7 +71,7 @@ Open a player under **Devices** to see what it is doing and to play, pause, stop
 
 ### Settings
 
-Favorites and music folders are stored in:
+Favorites, music folders and saved stations are stored in:
 
 - Linux and macOS: `~/.config/upnpcli/settings.json`
 - Windows: `%APPDATA%\upnpcli\settings.json`
@@ -102,7 +108,8 @@ npm run dev
 | `src/index.tsx` | Entry point |
 | `src/settings.ts` | Loading and saving settings |
 | `src/library/` | Adding, scanning and searching music folders |
-| `src/player/` | Playing local tracks: file server and playback state |
+| `src/player/` | Playing tracks and stations: media server and playback state |
+| `src/radio/` | Searching radio stations, looking up stream addresses |
 | `src/upnp/avtransport.ts` | Playback control of a device |
 | `src/upnp/discovery.ts` | Finding devices (SSDP) |
 | `src/upnp/description.ts` | Fetching and parsing device descriptions |

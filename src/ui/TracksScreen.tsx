@@ -1,11 +1,13 @@
+import { extname } from "node:path";
 import { Box, Text } from "ink";
 import { useMemo, useState } from "react";
-import { searchTracks, type Track } from "../library/scan.js";
+import { printable, searchTracks, type Track } from "../library/scan.js";
+import { trackMedia } from "../player/media.js";
 import type { UpnpDevice } from "../upnp/description.js";
 import { trackCount } from "./LibraryScreen.js";
+import { MediaDetails } from "./MediaDetails.js";
 import { Menu } from "./Menu.js";
 import { TextInput } from "./TextInput.js";
-import { TrackDetails } from "./TrackDetails.js";
 import type { Playback } from "./usePlayer.js";
 
 interface Props {
@@ -40,8 +42,13 @@ export function TracksScreen({
 	const open = tracks.find((track) => track.path === openPath);
 	if (open) {
 		return (
-			<TrackDetails
-				track={open}
+			<MediaDetails
+				media={trackMedia(open)}
+				rows={[
+					["Location", open.location],
+					["Format", extname(open.path).slice(1).toUpperCase()],
+					["File", printable(open.path)],
+				]}
 				renderers={renderers}
 				playback={playback}
 				onBack={() => setOpenPath(undefined)}

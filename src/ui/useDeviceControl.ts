@@ -10,6 +10,8 @@ export interface DeviceControl {
 	play: () => void;
 	pause: () => void;
 	stop: () => void;
+	/** Jumps forwards, or backwards if negative. */
+	seekBy: (seconds: number) => void;
 	changeVolume: (change: number) => void;
 }
 
@@ -28,6 +30,7 @@ export function useDeviceControl(device: UpnpDevice): DeviceControl {
 	const queue = useRef<Promise<void>>(Promise.resolve());
 	/** Set until sent to the device; repeated key presses are sent as one. */
 	const wantedVolume = useRef<number>(undefined);
+	const wantedPosition = useRef<number>(undefined);
 
 	const refresh = useCallback(async () => {
 		const transport = new AvTransport(device);
@@ -35,7 +38,10 @@ export function useDeviceControl(device: UpnpDevice): DeviceControl {
 			transport.info(),
 			transport.volume(),
 		]);
-		setInfo(nextInfo);
+		setInfo({
+			...nextInfo,
+			position: wantedPosition.current ?? nextInfo.position,
+		});
 		setVolume(wantedVolume.current ?? nextVolume);
 		setPollError(undefined);
 	}, [device]);
@@ -74,6 +80,21 @@ export function useDeviceControl(device: UpnpDevice): DeviceControl {
 		play: () => send((transport) => transport.play()),
 		pause: () => send((transport) => transport.pause()),
 		stop: () => send((transport) => transport.stop()),
+		seekBy: (seconds) => {
+			const from = wantedPosition.current ?? info?.position;
+			// Streams have no duration and can't be rewound.
+			if (!info?.duration || from === undefined) return;
+			const end = Math.max(0, info.duration - 1);
+			const target = Math.max(0, Math.min(end, from + seconds));
+			wantedPosition.current = target;
+			setInfo({ ...info, position: target });
+			send(async (transport) => {
+				const wanted = wantedPosition.current;
+				if (wanted === undefined) return;
+				wantedPosition.current = undefined;
+				await transport.seek(wanted);
+			});
+		},
 		changeVolume: (change) => {
 			const from = wantedVolume.current ?? volume;
 			if (from === undefined) return;

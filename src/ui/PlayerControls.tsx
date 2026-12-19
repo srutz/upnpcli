@@ -1,9 +1,16 @@
 import { Box, Text, useInput, useWindowSize } from "ink";
 import type { NowPlaying, Player } from "../player/player.js";
+import type { UpnpDevice } from "../upnp/description.js";
 import { formatTime, VOLUME_STEP } from "./format.js";
+import { useDeviceControl } from "./useDeviceControl.js";
 
 interface Props {
-	current: NowPlaying;
+	/** What we play, if anything. */
+	current?: NowPlaying;
+	/** What we played last. */
+	last?: NowPlaying;
+	/** The device to control while we play nothing. */
+	idleDevice?: UpnpDevice;
 	player: Player;
 	/** Whether the controls have the keyboard. */
 	focused: boolean;
@@ -17,29 +24,146 @@ export const CONTROLS_ROWS = 5;
 
 const SEEK_SECONDS = 10;
 
-const ICONS = { starting: "…", playing: "▶", paused: "⏸" };
-
+/** Always visible: controls our playback, or else whatever a device is doing. */
 export function PlayerControls({
 	current,
+	last,
+	idleDevice,
 	player,
+	...panel
+}: Props) {
+	if (current) {
+		const { media, device, status, position, duration, volume } = current;
+		return (
+			<Panel
+				{...panel}
+				icon={ICONS[status]}
+				title={media.title}
+				deviceName={device.name}
+				live={media.live}
+				position={position}
+				duration={duration}
+				volume={volume}
+				onToggle={() => player.togglePause()}
+				onStop={() => player.stop()}
+				onSeek={(seconds) => player.seekBy(seconds)}
+				onVolume={(change) => player.changeVolume(change)}
+			/>
+		);
+	}
+	if (idleDevice) {
+		return (
+			<IdleControls
+				key={idleDevice.udn}
+				{...panel}
+				device={idleDevice}
+				last={last}
+				player={player}
+			/>
+		);
+	}
+	return (
+		<Panel
+			{...panel}
+			icon={ICONS.stopped}
+			title="Nothing playing"
+			error="Choose a favorite music device in the settings to control it here"
+		/>
+	);
+}
+
+type PanelState = Pick<Props, "focused" | "hint" | "onLeave">;
+
+interface IdleProps extends PanelState {
+	device: UpnpDevice;
+	last?: NowPlaying;
+	player: Player;
+}
+
+/** Follows a device that we are not playing on; another app may be. */
+function IdleControls({ device, last, player, ...panel }: IdleProps) {
+	const control = useDeviceControl(device);
+	const { info, volume, error } = control;
+	const playing = info?.state === "PLAYING";
+	const paused = info?.state === "PAUSED_PLAYBACK";
+	const active = playing || paused;
+
+	const onToggle = () => {
+		if (playing) control.pause();
+		else if (paused) control.play();
+		// The device can't repeat it by itself: we no longer serve it.
+		else if (last) player.play(last.media, device);
+		else control.play();
+	};
+
+	return (
+		<Panel
+			{...panel}
+			icon={playing ? ICONS.playing : paused ? ICONS.paused : ICONS.stopped}
+			title={
+				active
+					? info.title || "Unknown title"
+					: (last?.media.title ?? "Nothing playing")
+			}
+			deviceName={device.name}
+			position={active ? info.position : undefined}
+			duration={active ? info.duration : undefined}
+			volume={volume}
+			error={error}
+			onToggle={onToggle}
+			onStop={control.stop}
+			onSeek={control.seekBy}
+			onVolume={control.changeVolume}
+		/>
+	);
+}
+
+const ICONS = { starting: "…", playing: "▶", paused: "⏸", stopped: "■" };
+
+interface PanelProps extends PanelState {
+	icon: string;
+	title: string;
+	deviceName?: string;
+	live?: boolean;
+	position?: number;
+	duration?: number;
+	volume?: number;
+	/** Shown instead of the keys. */
+	error?: string;
+	onToggle?: () => void;
+	onStop?: () => void;
+	onSeek?: (seconds: number) => void;
+	onVolume?: (change: number) => void;
+}
+
+function Panel({
 	focused,
 	hint,
 	onLeave,
-}: Props) {
+	icon,
+	title,
+	deviceName,
+	live = false,
+	position,
+	duration,
+	volume,
+	error,
+	onToggle,
+	onStop,
+	onSeek,
+	onVolume,
+}: PanelProps) {
 	const { columns } = useWindowSize();
-	const { track, device, status, position, duration, volume } = current;
 
 	useInput(
 		(input, key) => {
 			if (key.escape || key.tab) onLeave();
-			else if (input === " " || input === "p" || key.return)
-				player.togglePause();
-			else if (input === "s") player.stop();
-			else if (key.leftArrow) player.seekBy(-SEEK_SECONDS);
-			else if (key.rightArrow) player.seekBy(SEEK_SECONDS);
-			else if (key.upArrow || input === "+") player.changeVolume(VOLUME_STEP);
-			else if (key.downArrow || input === "-")
-				player.changeVolume(-VOLUME_STEP);
+			else if (input === " " || input === "p" || key.return) onToggle?.();
+			else if (input === "s") onStop?.();
+			else if (key.leftArrow) onSeek?.(-SEEK_SECONDS);
+			else if (key.rightArrow) onSeek?.(SEEK_SECONDS);
+			else if (key.upArrow || input === "+") onVolume?.(VOLUME_STEP);
+			else if (key.downArrow || input === "-") onVolume?.(-VOLUME_STEP);
 		},
 		{ isActive: focused },
 	);
@@ -58,22 +182,35 @@ export function PlayerControls({
 			paddingX={1}
 		>
 			<Text wrap="truncate">
-				<Text color="cyan">{ICONS[status]} </Text>
-				<Text bold>{track.title}</Text>
-				<Text dimColor> on {device.name}</Text>
+				<Text color="cyan">{icon} </Text>
+				<Text bold>{title}</Text>
+				{deviceName && <Text dimColor> on {deviceName}</Text>}
 			</Text>
 			<Text wrap="truncate">
-				<Text color="cyan">{"━".repeat(played)}</Text>
-				<Text dimColor>{"─".repeat(barWidth - played)}</Text>{" "}
+				{live ? (
+					<Text color="red">● live</Text>
+				) : (
+					<>
+						<Text color="cyan">{"━".repeat(played)}</Text>
+						<Text dimColor>{"─".repeat(barWidth - played)}</Text>
+					</>
+				)}{" "}
 				{position === undefined ? "–:––" : formatTime(position)}
 				{duration ? ` / ${formatTime(duration)}` : ""}
-				{volume !== undefined && <Text dimColor> · volume {volume}</Text>}
+				<Text dimColor> · volume {volume ?? "–"}</Text>
 			</Text>
-			<Text dimColor wrap="truncate">
-				{focused
-					? "space pause/resume · ←→ seek · ↑↓ volume · s stop · esc leave"
-					: hint}
-			</Text>
+			{error ? (
+				<Text color="yellow" wrap="truncate">
+					{error}
+				</Text>
+			) : (
+				// Never empty, which would change the height.
+				<Text dimColor wrap="truncate">
+					{(focused
+						? `space play/pause · ${live ? "" : "←→ seek · "}↑↓ volume · s stop · esc leave`
+						: hint) || " "}
+				</Text>
+			)}
 		</Box>
 	);
 }

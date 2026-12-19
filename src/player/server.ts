@@ -9,9 +9,13 @@ import {
 } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname } from "node:path";
+import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import type { ReadableStream } from "node:stream/web";
 
-export interface TrackServer {
+const CONNECT_TIMEOUT_MS = 10_000;
+
+export interface MediaServer {
 	url: string;
 	close: () => void;
 }
@@ -84,17 +88,97 @@ async function sendFile(
 	}
 }
 
+/** Connects to a radio station; `signal` ends the stream. */
+export async function openStream(
+	url: string,
+	signal: AbortSignal,
+): Promise<Response> {
+	const connecting = new AbortController();
+	// Only for the connection: the stream itself may take forever.
+	const timer = setTimeout(
+		() => connecting.abort(new Error("the station does not answer")),
+		CONNECT_TIMEOUT_MS,
+	);
+	try {
+		const response = await fetch(url, {
+			// Some stations refuse the default one of Node.js.
+			headers: { "User-Agent": "radio-player/1.0" },
+			signal: AbortSignal.any([signal, connecting.signal]),
+		});
+		if (!response.ok) {
+			await response.body?.cancel();
+			throw new Error(`the station answers with HTTP ${response.status}`);
+		}
+		return response;
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+async function sendStream(
+	url: string,
+	mimeType: string,
+	request: IncomingMessage,
+	response: ServerResponse,
+): Promise<void> {
+	const headers = {
+		"Content-Type": mimeType,
+		"Accept-Ranges": "none",
+		Connection: "close",
+		"transferMode.dlna.org": "Streaming",
+		// OP=00: no seeking.
+		"contentFeatures.dlna.org":
+			"DLNA.ORG_OP=00;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000",
+	};
+	// Send the plain stream, like radio stations do: not every device understands chunks.
+	response.removeHeader("Transfer-Encoding");
+	if (request.method === "HEAD") {
+		response.writeHead(200, headers).end();
+		return;
+	}
+	const hangUp = new AbortController();
+	response.on("close", () => hangUp.abort());
+	const { body } = await openStream(url, hangUp.signal);
+	if (!body) throw new Error("the station sends nothing");
+	response.writeHead(200, headers);
+	await pipeline(Readable.fromWeb(body as ReadableStream), response);
+}
+
+/** Serves a local file to the device at `host`. */
+export const serveTrack = (path: string, mimeType: string, host: string) =>
+	serve(host, extname(path).toLowerCase(), (request, response) =>
+		sendFile(path, mimeType, request, response),
+	);
+
 /**
- * Serves one file to the device at `host`, at an address that can't be guessed
- * and only on the network that leads to the device.
+ * Relays a radio station to the device at `host`: many devices can't play from
+ * HTTPS addresses or follow redirects themselves.
  */
-export async function serveTrack(
-	path: string,
+export async function serveStream(
+	url: string,
 	mimeType: string,
 	host: string,
-): Promise<TrackServer> {
+): Promise<MediaServer> {
+	// Try it first: a device wouldn't tell why it can't play.
+	const trial = new AbortController();
+	await openStream(url, trial.signal);
+	trial.abort();
+	return serve(host, "", (request, response) =>
+		sendStream(url, mimeType, request, response),
+	);
+}
+
+/**
+ * Runs a server for the device at `host`, at an address that can't be guessed
+ * and only on the network that leads to the device.
+ */
+async function serve(
+	host: string,
+	extension: string,
+	send: (request: IncomingMessage, response: ServerResponse) => Promise<void>,
+): Promise<MediaServer> {
 	const address = await localAddressFor(host);
-	const urlPath = `/${randomUUID()}${extname(path).toLowerCase()}`;
+	const urlPath = `/${randomUUID()}${extension}`;
 
 	const server = createServer((request, response) => {
 		if (request.url !== urlPath) {
@@ -102,8 +186,8 @@ export async function serveTrack(
 		} else if (request.method !== "GET" && request.method !== "HEAD") {
 			response.writeHead(405, { Allow: "GET, HEAD" }).end();
 		} else {
-			sendFile(path, mimeType, request, response).catch(() => {
-				// File unreadable, or the device hung up (normal when it seeks).
+			send(request, response).catch(() => {
+				// File or station unavailable, or the device hung up (normal when it seeks).
 				if (response.headersSent) response.destroy();
 				else response.writeHead(500).end();
 			});

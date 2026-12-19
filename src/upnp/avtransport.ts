@@ -91,6 +91,7 @@ export class AvTransport {
 	readonly #service: UpnpService;
 	/** Volume control; not every device has it. */
 	readonly #rendering: UpnpService | undefined;
+	readonly #isSonos: boolean;
 
 	constructor(device: UpnpDevice) {
 		const service = device.services.find((s) =>
@@ -98,6 +99,7 @@ export class AvTransport {
 		);
 		if (!service) throw new Error("The device has no playback control");
 		this.#service = service;
+		this.#isSonos = /sonos/i.test(device.manufacturer);
 		this.#rendering = device.services.find((s) =>
 			s.type.includes(":service:RenderingControl:"),
 		);
@@ -107,16 +109,27 @@ export class AvTransport {
 		return new URL(this.#service.controlUrl).hostname;
 	}
 
-	async load(uri: string, title: string, mimeType: string): Promise<void> {
+	/** `live` is for endless streams such as radio. */
+	async load(
+		uri: string,
+		title: string,
+		mimeType: string,
+		live: boolean,
+	): Promise<void> {
+		const itemClass = live ? "audioBroadcast" : "musicTrack";
 		const metadata =
 			'<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">' +
 			'<item id="0" parentID="-1" restricted="1">' +
 			`<dc:title>${escapeXml(title)}</dc:title>` +
-			"<upnp:class>object.item.audioItem.musicTrack</upnp:class>" +
+			`<upnp:class>object.item.audioItem.${itemClass}</upnp:class>` +
 			`<res protocolInfo="http-get:*:${mimeType}:*">${escapeXml(uri)}</res>` +
 			"</item></DIDL-Lite>";
 		await this.#call(this.#service, "SetAVTransportURI", {
-			CurrentURI: uri,
+			// Sonos takes http: for a file with an end, and has its own scheme for radio.
+			CurrentURI:
+				live && this.#isSonos
+					? uri.replace(/^http:/, "x-rincon-mp3radio:")
+					: uri,
 			CurrentURIMetaData: metadata,
 		});
 	}

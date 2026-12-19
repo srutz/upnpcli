@@ -74,7 +74,9 @@ export function Menu<T extends string>({
 				const active = item === items[index];
 				return (
 					<Box key={item.value}>
-						<Text color="cyan">{active ? "❯ " : "  "}</Text>
+						<Box flexShrink={0}>
+							<Text color="cyan">{active ? "❯ " : "  "}</Text>
+						</Box>
 						<Box width={labelWidth} paddingRight={2} flexShrink={0}>
 							<Text
 								wrap="truncate"

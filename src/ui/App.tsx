@@ -1,6 +1,7 @@
 import { Box, Text, useAnimation, useApp, useInput } from "ink";
 import { useEffect, useState } from "react";
 import { contains } from "../library/folders.js";
+import type { NowPlaying } from "../player/player.js";
 import {
 	type Favorite,
 	type FavoriteKey,
@@ -16,6 +17,7 @@ import { FindFoldersScreen } from "./FindFoldersScreen.js";
 import { LibraryScreen, trackCount } from "./LibraryScreen.js";
 import { Menu } from "./Menu.js";
 import { CONTROLS_ROWS, PlayerControls } from "./PlayerControls.js";
+import { RadioScreen } from "./RadioScreen.js";
 import { SettingsScreen } from "./SettingsScreen.js";
 import { ScreenContext } from "./screen.js";
 import { TracksScreen } from "./TracksScreen.js";
@@ -30,8 +32,10 @@ type Screen =
 	| "addFolder"
 	| "findFolders"
 	| "tracks"
+	| "radio"
 	| "settings";
-type MainAction = "devices" | "library" | "rescan" | "settings" | "quit";
+type MainAction =
+	"devices" | "library" | "radio" | "rescan" | "settings" | "quit";
 
 const TITLES: Record<Screen, string> = {
 	main: "Main menu",
@@ -40,6 +44,7 @@ const TITLES: Record<Screen, string> = {
 	addFolder: "Media library › Add folder",
 	findFolders: "Media library › Find music folders",
 	tracks: "Media library › Search",
+	radio: "Internet radio",
 	settings: "Settings",
 };
 
@@ -50,6 +55,7 @@ const KEYS: Record<Screen, string> = {
 	addFolder: "tab complete · enter add · ctrl+u clear · esc back",
 	findFolders: "↑↓ move · enter add/remove · esc back · q quit",
 	tracks: "type to search · ↑↓ move · enter open · ctrl+u clear · esc back",
+	radio: "type to search · ↑↓ move · enter open · ctrl+u clear · esc back",
 	settings: "↑↓ move · enter select · esc back · r rescan · q quit",
 };
 
@@ -64,7 +70,7 @@ function initialSettings(): { settings: Settings; problem?: string } {
 		return { settings: loadSettings() };
 	} catch (error) {
 		return {
-			settings: { favorites: {}, musicFolders: [] },
+			settings: { favorites: {}, musicFolders: [], stations: [] },
 			problem: `Ignoring ${settingsPath} (changing a setting overwrites it): ${message(error)}`,
 		};
 	}
@@ -80,12 +86,11 @@ export function App() {
 	const library = useLibrary(settings.musicFolders);
 	const playback = usePlayer();
 	const { current, player } = playback;
-	const [controlsWanted, setControlsWanted] = useState(false);
-	const controlsFocused = controlsWanted && current !== undefined;
+	const [controlsFocused, setControlsFocused] = useState(false);
+	const [last, setLast] = useState<NowPlaying>();
 
-	// When the music ends, the keyboard goes back to the screen for good.
 	useEffect(() => {
-		if (!current) setControlsWanted(false);
+		if (current) setLast(current);
 	}, [current]);
 
 	const favoriteUdn = settings.favorites.music?.udn;
@@ -95,8 +100,14 @@ export function App() {
 			(a, b) => Number(b.udn === favoriteUdn) - Number(a.udn === favoriteUdn),
 		);
 
+	// While we play nothing, the controls stay on the device used last.
+	const idleDevice =
+		renderers.find(({ udn }) => udn === last?.device.udn) ??
+		renderers.find(({ udn }) => udn === favoriteUdn);
+
 	// Where text is typed, letters are not shortcuts.
-	const typing = screen === "addFolder" || screen === "tracks";
+	const typing =
+		screen === "addFolder" || screen === "tracks" || screen === "radio";
 	useInput(
 		(input) => {
 			if (input === "q") exit();
@@ -116,7 +127,7 @@ export function App() {
 	);
 	useInput(
 		(_input, key) => {
-			if (key.tab && current) setControlsWanted(true);
+			if (key.tab) setControlsFocused(true);
 		},
 		// When adding a folder, tab completes the path.
 		{ isActive: screen !== "addFolder" && !controlsFocused },
@@ -174,7 +185,7 @@ export function App() {
 			<ScreenContext
 				value={{
 					focused: !controlsFocused,
-					reservedRows: CHROME_ROWS + (current ? CONTROLS_ROWS : 0),
+					reservedRows: CHROME_ROWS + CONTROLS_ROWS,
 				}}
 			>
 				{screen === "main" && (
@@ -193,6 +204,14 @@ export function App() {
 										? "add folders with your music"
 										: trackCount(library.tracks.length) +
 											(library.scanning ? ", scanning…" : ""),
+							},
+							{
+								value: "radio",
+								label: "Internet radio",
+								hint:
+									settings.stations.length === 0
+										? "stations from around the world"
+										: `${settings.stations.length} saved`,
 							},
 							{ value: "rescan", label: "Rescan network" },
 							{
@@ -251,6 +270,24 @@ export function App() {
 						onBack={toLibrary}
 					/>
 				)}
+				{screen === "radio" && (
+					<RadioScreen
+						saved={settings.stations}
+						renderers={renderers}
+						playback={playback}
+						onSave={(station) =>
+							changeSettings({ stations: [...settings.stations, station] })
+						}
+						onRemove={(station) =>
+							changeSettings({
+								stations: settings.stations.filter(
+									({ id }) => id !== station.id,
+								),
+							})
+						}
+						onBack={toMain}
+					/>
+				)}
 				{screen === "settings" && (
 					<SettingsScreen
 						settings={settings}
@@ -263,19 +300,19 @@ export function App() {
 			</ScreenContext>
 
 			<Box marginTop={1} flexDirection="column">
-				{current && (
-					<PlayerControls
-						current={current}
-						player={player}
-						focused={controlsFocused}
-						hint={
-							screen === "addFolder"
-								? ""
-								: `tab controls${typing ? "" : " · p pause/resume · s stop"}`
-						}
-						onLeave={() => setControlsWanted(false)}
-					/>
-				)}
+				<PlayerControls
+					current={current}
+					last={last}
+					idleDevice={idleDevice}
+					player={player}
+					focused={controlsFocused}
+					hint={
+						screen === "addFolder"
+							? ""
+							: `tab controls${typing || !current ? "" : " · p pause/resume · s stop"}`
+					}
+					onLeave={() => setControlsFocused(false)}
+				/>
 				{playback.error && <Text color="red">Playback: {playback.error}</Text>}
 				<ScanStatus {...network} />
 				{problem && <Text color="yellow">{problem}</Text>}
