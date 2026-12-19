@@ -1,0 +1,3 @@
+- no worktrees, branches etc for this miniproject
+- short comments
+- useEffectEvent when possible

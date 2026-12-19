@@ -1,8 +1,6 @@
 # upnpcli
 
-[![Demo of upnpcli: searching music, playing it on a device and browsing internet radio](docs/upnpcli.gif)](https://static.stepanrutz.com/upnpcli.mp4)
-
-*Click the animation to play the [video with sound](https://static.stepanrutz.com/upnpcli.mp4).*
+![Demo of upnpcli: searching music, playing it on a device and browsing internet radio](docs/upnpcli.gif)
 
 A terminal app to find and control the UPnP devices on your network, built with [Ink](https://github.com/vadimdemedes/ink).
 
