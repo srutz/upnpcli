@@ -25,9 +25,11 @@ npm install -g .
 | Key | Action |
 | --- | --- |
 | `↑` `↓` or `k` `j` | Move |
+| `PgUp` `PgDn` | Move one page |
 | `Home` `End` | First / last entry |
 | `Enter` | Select |
-| `Esc` or `←` | Back |
+| `Esc` or `←` | Back (only `Esc` while a track plays) |
+| `←` `→` | Skip back / forward 15 seconds while a track plays, also from the search |
 | `r` | Rescan the network, or the music folders in the media library |
 | `Tab` | Go to the player controls |
 | `p` | Pause or resume the music |
@@ -53,7 +55,7 @@ The player controls are always shown at the bottom. While upnpcli plays nothing,
 | Key | Action |
 | --- | --- |
 | `Space` | Pause or resume; when stopped, play the last track or station again |
-| `←` `→` | Back / forward 10 seconds |
+| `←` `→` | Back / forward 15 seconds |
 | `↑` `↓` | Volume |
 | `s` | Stop |
 

@@ -19,7 +19,7 @@ interface Props<T> {
 	onBack?: () => void;
 }
 
-/** Vertical list navigated with the arrow keys (or j/k); scrolls when it doesn't fit. */
+/** Vertical list navigated with the arrow keys (or j/k) and page up/down; scrolls if needed. */
 export function Menu<T extends string>({
 	items,
 	initialValue,
@@ -31,12 +31,14 @@ export function Menu<T extends string>({
 	// Track the value rather than the index: lists can change during a scan.
 	const [selected, setSelected] = useState(initialValue);
 	const { rows } = useWindowSize();
-	const { reservedRows } = useContext(ScreenContext);
+	const { reservedRows, seeking } = useContext(ScreenContext);
 
 	const index = Math.max(
 		0,
 		items.findIndex((item) => item.value === selected),
 	);
+
+	const visible = Math.max(3, rows - reservedRows - rowsAbove);
 
 	useScreenInput((input, key) => {
 		const move = (to: number) => setSelected(items[to]?.value);
@@ -44,6 +46,10 @@ export function Menu<T extends string>({
 			move((index - 1 + items.length) % items.length);
 		} else if (key.downArrow || (!typing && input === "j")) {
 			move((index + 1) % items.length);
+		} else if (key.pageUp) {
+			move(Math.max(0, index - visible));
+		} else if (key.pageDown) {
+			move(Math.min(items.length - 1, index + visible));
 		} else if (key.home) {
 			move(0);
 		} else if (key.end) {
@@ -51,12 +57,11 @@ export function Menu<T extends string>({
 		} else if (key.return) {
 			const item = items[index];
 			if (item) onSelect(item.value);
-		} else if (key.escape || (!typing && key.leftArrow)) {
+		} else if (key.escape || (!typing && !seeking && key.leftArrow)) {
 			onBack?.();
 		}
 	});
 
-	const visible = Math.max(3, rows - reservedRows - rowsAbove);
 	const start = Math.max(
 		0,
 		Math.min(index - Math.floor(visible / 2), items.length - visible),

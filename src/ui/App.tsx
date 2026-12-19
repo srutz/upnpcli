@@ -17,7 +17,11 @@ import { EQUALIZER_MIN_TERMINAL_ROWS, EQUALIZER_ROWS } from "./Equalizer.js";
 import { FindFoldersScreen } from "./FindFoldersScreen.js";
 import { LibraryScreen, trackCount } from "./LibraryScreen.js";
 import { Menu } from "./Menu.js";
-import { CONTROLS_ROWS, PlayerControls } from "./PlayerControls.js";
+import {
+	CONTROLS_ROWS,
+	PlayerControls,
+	SEEK_SECONDS,
+} from "./PlayerControls.js";
 import { RadioScreen } from "./RadioScreen.js";
 import { SettingsScreen } from "./SettingsScreen.js";
 import { ScreenContext } from "./screen.js";
@@ -52,11 +56,12 @@ const TITLES: Record<Screen, string> = {
 const KEYS: Record<Screen, string> = {
 	main: "↑↓ move · enter select · r rescan · q quit",
 	devices: "↑↓ move · enter select · esc back · r rescan · q quit",
-	library: "↑↓ move · enter select · esc back · r rescan folders · q quit",
+	library: "↑↓ pgup/pgdn · enter select · esc back · r rescan folders · q quit",
 	addFolder: "tab complete · enter add · ctrl+u clear · esc back",
 	findFolders: "↑↓ move · enter add/remove · esc back · q quit",
-	tracks: "type to search · ↑↓ move · enter open · ctrl+u clear · esc back",
-	radio: "type to search · ↑↓ move · enter open · ctrl+u clear · esc back",
+	tracks:
+		"type to search · ↑↓ pgup/pgdn · enter open · ctrl+u clear · esc back",
+	radio: "type to search · ↑↓ pgup/pgdn · enter open · ctrl+u clear · esc back",
 	settings: "↑↓ move · enter select · esc back · r rescan · q quit",
 };
 
@@ -145,6 +150,24 @@ export function App() {
 		{ isActive: screen !== "addFolder" && !controlsFocused },
 	);
 
+	// Live streams can't be rewound. Otherwise ← no longer means back.
+	const seeking = current !== undefined && !current.media.live;
+	useInput(
+		(_input, key) => {
+			if (key.leftArrow) player.seekBy(-SEEK_SECONDS);
+			if (key.rightArrow) player.seekBy(SEEK_SECONDS);
+		},
+		{ isActive: seeking && !controlsFocused },
+	);
+
+	const controlsHint = [
+		screen !== "addFolder" && "tab controls",
+		seeking && `←→ skip ${SEEK_SECONDS}s`,
+		!typing && current && "p pause/resume · s stop",
+	]
+		.filter(Boolean)
+		.join(" · ");
+
 	const toMain = () => setScreen("main");
 	const toLibrary = () => setScreen("library");
 
@@ -197,6 +220,7 @@ export function App() {
 			<ScreenContext
 				value={{
 					focused: !controlsFocused,
+					seeking,
 					reservedRows:
 						CHROME_ROWS + CONTROLS_ROWS + (showEqualizer ? EQUALIZER_ROWS : 0),
 				}}
@@ -321,11 +345,7 @@ export function App() {
 					player={player}
 					equalizer={showEqualizer}
 					focused={controlsFocused}
-					hint={
-						screen === "addFolder"
-							? ""
-							: `tab controls${typing || !current ? "" : " · p pause/resume · s stop"}`
-					}
+					hint={controlsHint}
 					onLeave={() => setControlsFocused(false)}
 				/>
 				{playback.error && <Text color="red">Playback: {playback.error}</Text>}

@@ -26,7 +26,8 @@ interface Props {
 /** Terminal rows the controls take up, without the equalizer. */
 export const CONTROLS_ROWS = 5;
 
-const SEEK_SECONDS = 10;
+/** How far ← and → skip. */
+export const SEEK_SECONDS = 15;
 
 /** Always visible: controls our playback, or else whatever a device is doing. */
 export function PlayerControls({
