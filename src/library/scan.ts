@@ -85,11 +85,50 @@ export async function scanFolder(
 	return { tracks, unreadable };
 }
 
-/** Tracks whose path contains every word of the query, in any order. */
+type Matcher = (text: string) => boolean;
+
+const splitWords = (value: string) => value.split(/\s+/).filter(Boolean);
+
+/** Matches text with every word, in any order, and none of the words prefixed with "!". */
+function wordsMatcher(value: string): Matcher {
+	const words = splitWords(value);
+	const included = words.filter((word) => !word.startsWith("!"));
+	const excluded = words
+		.filter((word) => word.startsWith("!"))
+		.map((word) => word.slice(1))
+		.filter(Boolean); // A lone "!" is a term still being typed.
+	return (text) =>
+		included.every((word) => text.includes(word)) &&
+		!excluded.some((word) => text.includes(word));
+}
+
+/**
+ * Commas separate alternatives, of which one has to match. A term starting
+ * with "!" is no alternative: as a whole, it excludes tracks from all results.
+ */
+function queryMatcher(query: string): Matcher {
+	if (!query.includes(",")) return wordsMatcher(query);
+
+	const terms = query
+		.split(",")
+		.map((term) => term.trim())
+		.filter(Boolean);
+	const included = terms
+		.filter((term) => !term.startsWith("!"))
+		.map(wordsMatcher);
+	const excluded = terms
+		.filter((term) => term.startsWith("!"))
+		// "!live !remix" excludes both, even without a comma in between.
+		.flatMap((term) => term.slice(1).split(/\s+!/))
+		.map(splitWords)
+		.filter((words) => words.length > 0);
+	return (text) =>
+		(included.length === 0 || included.some((matches) => matches(text))) &&
+		!excluded.some((words) => words.every((word) => text.includes(word)));
+}
+
+/** Tracks whose path inside the library folder matches the query. */
 export function searchTracks(tracks: Track[], query: string): Track[] {
-	const words = normalize(query).split(/\s+/).filter(Boolean);
-	if (words.length === 0) return tracks;
-	return tracks.filter((track) =>
-		words.every((word) => track.searchText.includes(word)),
-	);
+	const matches = queryMatcher(normalize(query));
+	return tracks.filter((track) => matches(track.searchText));
 }

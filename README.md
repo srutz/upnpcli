@@ -46,6 +46,15 @@ Select a folder to remove it from the library; your files are never changed.
 
 **Search music** finds tracks whose path inside the library folder contains all the words you type, in any order. It uses file and folder names, not the tags inside the files. Hidden files and folders are skipped.
 
+Separate terms with commas to find tracks that match any of them, and put `!` before a term to exclude it:
+
+| Search | Finds |
+| --- | --- |
+| `queen live` | Tracks with both words |
+| `queen !live` | Tracks with "queen" but not "live" |
+| `queen, pink floyd` | Tracks with "queen", or with both "pink" and "floyd" |
+| `queen, abba, !live` | Tracks with "queen" or "abba", but none with "live" |
+
 ### Playing music
 
 Open a track in **Search music** and choose a device to play it on. Your favorite music device is listed first. One track plays at a time.
