@@ -1,0 +1,76 @@
+import { Box, Text } from "ink";
+import { useMemo, useState } from "react";
+import { searchTracks, type Track } from "../library/scan.js";
+import type { UpnpDevice } from "../upnp/description.js";
+import { trackCount } from "./LibraryScreen.js";
+import { Menu } from "./Menu.js";
+import { TextInput } from "./TextInput.js";
+import { TrackDetails } from "./TrackDetails.js";
+import type { Playback } from "./usePlayer.js";
+
+interface Props {
+	tracks: Track[];
+	scanning: boolean;
+	renderers: UpnpDevice[];
+	playback: Playback;
+	onBack: () => void;
+}
+
+export function TracksScreen({
+	tracks,
+	scanning,
+	renderers,
+	playback,
+	onBack,
+}: Props) {
+	const [query, setQuery] = useState("");
+	const [openPath, setOpenPath] = useState<string>();
+	const [lastPath, setLastPath] = useState<string>();
+
+	const items = useMemo(
+		() =>
+			searchTracks(tracks, query).map((track) => ({
+				value: track.path,
+				label: track.title,
+				hint: track.location,
+			})),
+		[tracks, query],
+	);
+
+	const open = tracks.find((track) => track.path === openPath);
+	if (open) {
+		return (
+			<TrackDetails
+				track={open}
+				renderers={renderers}
+				playback={playback}
+				onBack={() => setOpenPath(undefined)}
+			/>
+		);
+	}
+
+	return (
+		<Box flexDirection="column">
+			<TextInput
+				label="Search:"
+				value={query}
+				placeholder="artist, album or title"
+				onChange={setQuery}
+			/>
+			<Text dimColor>
+				{trackCount(items.length)}
+				{scanning ? " · still scanning…" : ""}
+			</Text>
+			<Menu
+				items={items}
+				initialValue={lastPath}
+				typing
+				onSelect={(path) => {
+					setLastPath(path);
+					setOpenPath(path);
+				}}
+				onBack={onBack}
+			/>
+		</Box>
+	);
+}
