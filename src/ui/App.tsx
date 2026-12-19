@@ -81,6 +81,7 @@ function initialSettings(): { settings: Settings; problem?: string } {
 				musicFolders: [],
 				stations: [],
 				equalizer: false,
+				playerPosition: "top",
 			},
 			problem: `Ignoring ${settingsPath} (changing a setting overwrites it): ${message(error)}`,
 		};
@@ -208,8 +209,22 @@ export function App() {
 		else setScreen(action);
 	};
 
+	const controls = (
+		<PlayerControls
+			current={current}
+			last={last}
+			idleDevice={idleDevice}
+			player={player}
+			equalizer={showEqualizer}
+			focused={controlsFocused}
+			hint={controlsHint}
+			onLeave={() => setControlsFocused(false)}
+		/>
+	);
+
 	return (
 		<Box flexDirection="column" paddingX={1}>
+			{settings.playerPosition === "top" && controls}
 			<Box marginBottom={1}>
 				<Text bold color="cyan">
 					upnpcli
@@ -254,7 +269,7 @@ export function App() {
 							{
 								value: "settings",
 								label: "Settings",
-								hint: "favorite devices, equalizer",
+								hint: "favorite devices, player position, equalizer",
 							},
 							{ value: "quit", label: "Quit" },
 						]}
@@ -332,22 +347,16 @@ export function App() {
 						scanning={network.scanning}
 						onChange={setFavorite}
 						onEqualizer={(equalizer) => changeSettings({ equalizer })}
+						onPlayerPosition={(playerPosition) =>
+							changeSettings({ playerPosition })
+						}
 						onBack={toMain}
 					/>
 				)}
 			</ScreenContext>
 
 			<Box marginTop={1} flexDirection="column">
-				<PlayerControls
-					current={current}
-					last={last}
-					idleDevice={idleDevice}
-					player={player}
-					equalizer={showEqualizer}
-					focused={controlsFocused}
-					hint={controlsHint}
-					onLeave={() => setControlsFocused(false)}
-				/>
+				{settings.playerPosition === "bottom" && controls}
 				{playback.error && <Text color="red">Playback: {playback.error}</Text>}
 				<ScanStatus {...network} />
 				{problem && <Text color="yellow">{problem}</Text>}

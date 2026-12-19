@@ -59,7 +59,7 @@ Separate terms with commas to find tracks that match any of them, and put `!` be
 
 Open a track in **Search music** and choose a device to play it on. Your favorite music device is listed first. One track plays at a time.
 
-The player controls are always shown at the bottom. While upnpcli plays nothing, they show and control the device it played on last, or else your favorite music device, even if another app started the playback. Press `Tab` to use them, also from the search, and `Tab` or `Esc` to leave them again:
+The player controls are always shown at the top of the screen; **Settings → Player position** moves them to the bottom. While upnpcli plays nothing, they show and control the device it played on last, or else your favorite music device, even if another app started the playback. Press `Tab` to use them, also from the search, and `Tab` or `Esc` to leave them again:
 
 | Key | Action |
 | --- | --- |
@@ -88,7 +88,7 @@ Open a player under **Devices** to see what it is doing and to play, pause, stop
 
 ### Settings
 
-Favorites, music folders, saved stations and the equalizer option are stored in:
+Favorites, music folders, saved stations, the player position and the equalizer option are stored in:
 
 - Linux and macOS: `~/.config/upnpcli/settings.json`
 - Windows: `%APPDATA%\upnpcli\settings.json`

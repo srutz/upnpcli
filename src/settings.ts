@@ -25,6 +25,8 @@ const settingsSchema = z.object({
 	stations: z.array(stationSchema).default([]),
 	/** Whether to show moving bars while playing. Needs ffmpeg. */
 	equalizer: z.boolean().default(false),
+	/** Where on the screen the player controls are. */
+	playerPosition: z.enum(["top", "bottom"]).default("top"),
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
