@@ -1,8 +1,14 @@
 # upnpcli
 
+[![Demo of upnpcli: searching music, playing it on a device and browsing internet radio](docs/upnpcli.gif)](https://static.stepanrutz.com/upnpcli.mp4)
+
+*Click the animation to play the [video with sound](https://static.stepanrutz.com/upnpcli.mp4).*
+
 A terminal app to find and control the UPnP devices on your network, built with [Ink](https://github.com/vadimdemedes/ink).
 
 It currently finds devices, shows their details, lets you choose favorite devices for movies, music, photos and your media server, and keeps a searchable library of the music on your computer. It can play that music, and internet radio, on the speakers and TVs on your network. Browsing media servers is not implemented yet.
+
+You probably already own something to play on: Sonos speakers, many smart TVs, and many network speakers, AV receivers and streaming boxes are UPnP renderers out of the box. Software renderers such as [gmediarender](https://github.com/hzeller/gmrender-resurrect) turn a computer or Raspberry Pi into one.
 
 ## Running
 
@@ -117,17 +123,3 @@ npm run dev
 | `npm run lint` | Lint with Biome |
 | `npm run format` | Format the source |
 | `npm run fix` | Format, sort imports and apply safe lint fixes |
-
-### Layout
-
-| Path | Contents |
-| --- | --- |
-| `src/index.tsx` | Entry point |
-| `src/settings.ts` | Loading and saving settings |
-| `src/library/` | Adding, scanning and searching music folders |
-| `src/player/` | Playing tracks and stations: media server and playback state |
-| `src/radio/` | Searching radio stations, looking up stream addresses |
-| `src/upnp/avtransport.ts` | Playback control of a device |
-| `src/upnp/discovery.ts` | Finding devices (SSDP) |
-| `src/upnp/description.ts` | Fetching and parsing device descriptions |
-| `src/ui/` | Screens and components |
