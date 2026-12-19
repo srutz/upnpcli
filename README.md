@@ -121,3 +121,7 @@ npm run dev
 | `npm run lint` | Lint with Biome |
 | `npm run format` | Format the source |
 | `npm run fix` | Format, sort imports and apply safe lint fixes |
+
+## License
+
+[BSD 3-Clause](LICENSE)

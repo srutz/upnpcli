@@ -2,7 +2,7 @@
   "name": "upnpcli",
   "version": "1.0.0",
   "description": "",
-  "license": "ISC",
+  "license": "BSD-3-Clause",
   "author": "stepan.rutz@gmx.de",
   "type": "module",
   "main": "dist/index.js",
