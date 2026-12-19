@@ -1,7 +1,16 @@
 import { audioType } from "../library/audio.js";
 import type { Track } from "../library/scan.js";
 import type { Station } from "../radio/stations.js";
-import { type MediaServer, serveStream, serveTrack } from "./server.js";
+import {
+	type MediaServer,
+	StreamTap,
+	serveStream,
+	serveTrack,
+} from "./server.js";
+
+/** Where to get the audio from to analyze it. */
+export type AudioSource =
+	{ type: "file"; path: string } | { type: "stream"; tap: StreamTap };
 
 /** Something that can be played on a device. */
 export interface Media {
@@ -9,6 +18,7 @@ export interface Media {
 	mimeType: string;
 	/** Has no end, and can't be rewound or continued where it was paused. */
 	live: boolean;
+	audio: AudioSource;
 	/** Makes it available to the device at `host`. */
 	serve: (host: string) => Promise<MediaServer>;
 }
@@ -19,15 +29,18 @@ export function trackMedia(track: Track): Media {
 		title: track.title,
 		mimeType,
 		live: false,
+		audio: { type: "file", path: track.path },
 		serve: (host) => serveTrack(track.path, mimeType, host),
 	};
 }
 
 export function stationMedia({ name, url, mimeType }: Station): Media {
+	const tap = new StreamTap();
 	return {
 		title: name,
 		mimeType,
 		live: true,
-		serve: (host) => serveStream(url, mimeType, host),
+		audio: { type: "stream", tap },
+		serve: (host) => serveStream(url, mimeType, host, tap),
 	};
 }

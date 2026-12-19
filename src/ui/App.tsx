@@ -1,4 +1,4 @@
-import { Box, Text, useAnimation, useApp, useInput } from "ink";
+import { Box, Text, useAnimation, useApp, useInput, useWindowSize } from "ink";
 import { useEffect, useState } from "react";
 import { contains } from "../library/folders.js";
 import type { NowPlaying } from "../player/player.js";
@@ -13,6 +13,7 @@ import {
 import { isRenderer } from "../upnp/description.js";
 import { AddFolderScreen } from "./AddFolderScreen.js";
 import { DevicesScreen } from "./DevicesScreen.js";
+import { EQUALIZER_MIN_TERMINAL_ROWS, EQUALIZER_ROWS } from "./Equalizer.js";
 import { FindFoldersScreen } from "./FindFoldersScreen.js";
 import { LibraryScreen, trackCount } from "./LibraryScreen.js";
 import { Menu } from "./Menu.js";
@@ -70,7 +71,12 @@ function initialSettings(): { settings: Settings; problem?: string } {
 		return { settings: loadSettings() };
 	} catch (error) {
 		return {
-			settings: { favorites: {}, musicFolders: [], stations: [] },
+			settings: {
+				favorites: {},
+				musicFolders: [],
+				stations: [],
+				equalizer: false,
+			},
 			problem: `Ignoring ${settingsPath} (changing a setting overwrites it): ${message(error)}`,
 		};
 	}
@@ -78,6 +84,7 @@ function initialSettings(): { settings: Settings; problem?: string } {
 
 export function App() {
 	const { exit } = useApp();
+	const { rows } = useWindowSize();
 	const network = useDevices();
 	const [screen, setScreen] = useState<Screen>("main");
 	const [lastAction, setLastAction] = useState<MainAction>("devices");
@@ -104,6 +111,11 @@ export function App() {
 	const idleDevice =
 		renderers.find(({ udn }) => udn === last?.device.udn) ??
 		renderers.find(({ udn }) => udn === favoriteUdn);
+
+	const showEqualizer =
+		settings.equalizer &&
+		current !== undefined &&
+		rows >= EQUALIZER_MIN_TERMINAL_ROWS;
 
 	// Where text is typed, letters are not shortcuts.
 	const typing =
@@ -185,7 +197,8 @@ export function App() {
 			<ScreenContext
 				value={{
 					focused: !controlsFocused,
-					reservedRows: CHROME_ROWS + CONTROLS_ROWS,
+					reservedRows:
+						CHROME_ROWS + CONTROLS_ROWS + (showEqualizer ? EQUALIZER_ROWS : 0),
 				}}
 			>
 				{screen === "main" && (
@@ -217,7 +230,7 @@ export function App() {
 							{
 								value: "settings",
 								label: "Settings",
-								hint: "favorite devices for movies, music, photos",
+								hint: "favorite devices, equalizer",
 							},
 							{ value: "quit", label: "Quit" },
 						]}
@@ -294,6 +307,7 @@ export function App() {
 						devices={network.devices}
 						scanning={network.scanning}
 						onChange={setFavorite}
+						onEqualizer={(equalizer) => changeSettings({ equalizer })}
 						onBack={toMain}
 					/>
 				)}
@@ -305,6 +319,7 @@ export function App() {
 					last={last}
 					idleDevice={idleDevice}
 					player={player}
+					equalizer={showEqualizer}
 					focused={controlsFocused}
 					hint={
 						screen === "addFolder"

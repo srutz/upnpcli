@@ -1,6 +1,8 @@
 import { Box, Text, useInput, useWindowSize } from "ink";
+import type { ReactNode } from "react";
 import type { NowPlaying, Player } from "../player/player.js";
 import type { UpnpDevice } from "../upnp/description.js";
+import { Equalizer } from "./Equalizer.js";
 import { formatTime, VOLUME_STEP } from "./format.js";
 import { useDeviceControl } from "./useDeviceControl.js";
 
@@ -12,6 +14,8 @@ interface Props {
 	/** The device to control while we play nothing. */
 	idleDevice?: UpnpDevice;
 	player: Player;
+	/** Whether to show the equalizer while we play something. */
+	equalizer: boolean;
 	/** Whether the controls have the keyboard. */
 	focused: boolean;
 	/** Keys that work while the controls are not focused. */
@@ -19,7 +23,7 @@ interface Props {
 	onLeave: () => void;
 }
 
-/** Terminal rows the controls take up. */
+/** Terminal rows the controls take up, without the equalizer. */
 export const CONTROLS_ROWS = 5;
 
 const SEEK_SECONDS = 10;
@@ -30,6 +34,7 @@ export function PlayerControls({
 	last,
 	idleDevice,
 	player,
+	equalizer,
 	...panel
 }: Props) {
 	if (current) {
@@ -48,7 +53,9 @@ export function PlayerControls({
 				onStop={() => player.stop()}
 				onSeek={(seconds) => player.seekBy(seconds)}
 				onVolume={(change) => player.changeVolume(change)}
-			/>
+			>
+				{equalizer && <Equalizer current={current} />}
+			</Panel>
 		);
 	}
 	if (idleDevice) {
@@ -134,6 +141,8 @@ interface PanelProps extends PanelState {
 	onStop?: () => void;
 	onSeek?: (seconds: number) => void;
 	onVolume?: (change: number) => void;
+	/** Shown above everything else. */
+	children?: ReactNode;
 }
 
 function Panel({
@@ -152,6 +161,7 @@ function Panel({
 	onStop,
 	onSeek,
 	onVolume,
+	children,
 }: PanelProps) {
 	const { columns } = useWindowSize();
 
@@ -181,6 +191,7 @@ function Panel({
 			borderColor={focused ? "cyan" : "gray"}
 			paddingX={1}
 		>
+			{children}
 			<Text wrap="truncate">
 				<Text color="cyan">{icon} </Text>
 				<Text bold>{title}</Text>

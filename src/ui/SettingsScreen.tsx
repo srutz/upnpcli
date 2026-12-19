@@ -21,12 +21,14 @@ const FAVORITES: {
 ];
 
 const NONE = "none";
+const EQUALIZER = "equalizer";
 
 interface Props {
 	settings: Settings;
 	devices: UpnpDevice[];
 	scanning: boolean;
 	onChange: (key: FavoriteKey, favorite: Favorite | undefined) => void;
+	onEqualizer: (shown: boolean) => void;
 	onBack: () => void;
 }
 
@@ -35,6 +37,7 @@ export function SettingsScreen({
 	devices,
 	scanning,
 	onChange,
+	onEqualizer,
 	onBack,
 }: Props) {
 	const [editingKey, setEditingKey] = useState<FavoriteKey>();
@@ -43,22 +46,33 @@ export function SettingsScreen({
 
 	if (!editing) {
 		return (
-			<Menu
+			<Menu<FavoriteKey | typeof EQUALIZER>
 				key="favorites"
-				items={FAVORITES.map(({ key, label }) => {
-					const favorite = settings.favorites[key];
-					const device = devices.find((d) => d.udn === favorite?.udn);
-					const offline = favorite && !device && !scanning;
-					return {
-						value: key,
-						label,
-						hint: favorite
-							? `${device?.name ?? favorite.name}${offline ? " (offline)" : ""}`
-							: "not set",
-					};
-				})}
+				items={[
+					...FAVORITES.map(({ key, label }) => {
+						const favorite = settings.favorites[key];
+						const device = devices.find((d) => d.udn === favorite?.udn);
+						const offline = favorite && !device && !scanning;
+						return {
+							value: key,
+							label,
+							hint: favorite
+								? `${device?.name ?? favorite.name}${offline ? " (offline)" : ""}`
+								: "not set",
+						};
+					}),
+					{
+						value: EQUALIZER,
+						label: "Show equalizer",
+						hint: settings.equalizer ? "on" : "off (needs ffmpeg)",
+					},
+				]}
 				initialValue={lastKey}
 				onSelect={(key) => {
+					if (key === EQUALIZER) {
+						onEqualizer(!settings.equalizer);
+						return;
+					}
 					setLastKey(key);
 					setEditingKey(key);
 				}}

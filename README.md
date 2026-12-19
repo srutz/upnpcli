@@ -65,13 +65,19 @@ The device streams the file from your computer, so the music stops when you quit
 
 Stations come from the community directory [Radio Browser](https://www.radio-browser.info), which receives your searches. The stream is relayed by your computer, so devices that can't play from HTTPS addresses work too, but the radio stops when you quit upnpcli. Pausing disconnects from the station; resuming continues with the live program. Stations that only offer HLS are not listed.
 
+### Equalizer
+
+Turn on **Settings → Show equalizer** to see moving bars above the player controls, from low to high tones. It only shows the sound and doesn't change it. It needs [ffmpeg](https://ffmpeg.org) in your `PATH` and a terminal with at least 24 rows.
+
+The bars follow the position the device reports, so they can be slightly ahead or behind. They are shown only for music and radio played by upnpcli, not for playback started by another app.
+
 ### Controlling a device
 
 Open a player under **Devices** to see what it is doing and to play, pause, stop or change its volume (also with `+` and `-`). This works no matter which app started the playback.
 
 ### Settings
 
-Favorites, music folders and saved stations are stored in:
+Favorites, music folders, saved stations and the equalizer option are stored in:
 
 - Linux and macOS: `~/.config/upnpcli/settings.json`
 - Windows: `%APPDATA%\upnpcli\settings.json`

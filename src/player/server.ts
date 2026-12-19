@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createSocket } from "node:dgram";
-import { once } from "node:events";
+import { EventEmitter, once } from "node:events";
 import { open } from "node:fs/promises";
 import {
 	createServer,
@@ -18,6 +18,28 @@ const CONNECT_TIMEOUT_MS = 10_000;
 export interface MediaServer {
 	url: string;
 	close: () => void;
+}
+
+/**
+ * Passes on what is sent to the device: "start" for a new connection, then
+ * "data" with the bytes and the seconds since the start.
+ */
+export class StreamTap extends EventEmitter<{
+	start: [];
+	data: [chunk: Uint8Array, elapsed: number];
+}> {
+	#latest = 0;
+
+	/** Devices may connect more than once; only the latest connection counts. */
+	connect(): (chunk: Uint8Array) => void {
+		const connection = ++this.#latest;
+		const startedAt = performance.now();
+		this.emit("start");
+		return (chunk) => {
+			if (connection !== this.#latest) return;
+			this.emit("data", chunk, (performance.now() - startedAt) / 1000);
+		};
+	}
 }
 
 /** The address of this computer as seen from `host`. Sends nothing. */
@@ -118,6 +140,7 @@ export async function openStream(
 async function sendStream(
 	url: string,
 	mimeType: string,
+	tap: StreamTap,
 	request: IncomingMessage,
 	response: ServerResponse,
 ): Promise<void> {
@@ -141,7 +164,17 @@ async function sendStream(
 	const { body } = await openStream(url, hangUp.signal);
 	if (!body) throw new Error("the station sends nothing");
 	response.writeHead(200, headers);
-	await pipeline(Readable.fromWeb(body as ReadableStream), response);
+	const observe = tap.connect();
+	await pipeline(
+		Readable.fromWeb(body as ReadableStream),
+		async function* (chunks: AsyncIterable<Uint8Array>) {
+			for await (const chunk of chunks) {
+				observe(chunk);
+				yield chunk;
+			}
+		},
+		response,
+	);
 }
 
 /** Serves a local file to the device at `host`. */
@@ -158,13 +191,14 @@ export async function serveStream(
 	url: string,
 	mimeType: string,
 	host: string,
+	tap: StreamTap,
 ): Promise<MediaServer> {
 	// Try it first: a device wouldn't tell why it can't play.
 	const trial = new AbortController();
 	await openStream(url, trial.signal);
 	trial.abort();
 	return serve(host, "", (request, response) =>
-		sendStream(url, mimeType, request, response),
+		sendStream(url, mimeType, tap, request, response),
 	);
 }
 

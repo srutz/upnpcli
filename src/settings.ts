@@ -23,6 +23,8 @@ const settingsSchema = z.object({
 	musicFolders: z.array(z.string()).default([]),
 	/** Saved radio stations. */
 	stations: z.array(stationSchema).default([]),
+	/** Whether to show moving bars while playing. Needs ffmpeg. */
+	equalizer: z.boolean().default(false),
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
