@@ -72,6 +72,8 @@ The player controls are always shown at the top of the screen; **Settings → Pl
 | `↑` `↓` | Volume |
 | `s` | Stop |
 
+`Ctrl`+`P` / `Ctrl`+`N` turn the volume up / down from any screen, even while you type in a search, without pressing `Tab` first.
+
 The device streams the file from your computer, so the music stops when you quit upnpcli, and a firewall must not block incoming connections from your network to Node.js. Files are sent as they are: whether a format plays depends on the device.
 
 ### Internet radio

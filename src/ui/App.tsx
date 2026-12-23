@@ -137,7 +137,8 @@ export function App() {
 		{ isActive: !typing || controlsFocused },
 	);
 	useInput(
-		(input) => {
+		(input, key) => {
+			if (key.ctrl) return;
 			if (input === "p") player.togglePause();
 			if (input === "s") player.stop();
 		},
@@ -163,6 +164,7 @@ export function App() {
 
 	const controlsHint = [
 		screen !== "addFolder" && "tab controls",
+		(current || idleDevice) && "ctrl+p/n volume",
 		seeking && `←→ skip ${SEEK_SECONDS}s`,
 		!typing && current && "p pause/resume · s stop",
 	]

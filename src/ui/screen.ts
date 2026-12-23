@@ -16,10 +16,23 @@ export const ScreenContext = createContext<ScreenState>({
 	seeking: false,
 });
 
-/** Like `useInput`, but silent while the player controls have the keyboard. */
+/**
+ * Ctrl+P/N always change the volume, whatever has the keyboard.
+ * Not Ctrl or Shift with arrows: macOS or its Terminal may swallow those.
+ */
+export function isVolumeKey(input: string, key: Key): boolean {
+	return key.ctrl && (input === "p" || input === "n");
+}
+
+/** Like `useInput`, but leaves out the volume keys, and is silent while the player controls have the keyboard. */
 export function useScreenInput(
 	handler: (input: string, key: Key) => void,
 ): void {
 	const { focused } = useContext(ScreenContext);
-	useInput(handler, { isActive: focused });
+	useInput(
+		(input, key) => {
+			if (!isVolumeKey(input, key)) handler(input, key);
+		},
+		{ isActive: focused },
+	);
 }

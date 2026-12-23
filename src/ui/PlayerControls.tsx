@@ -4,6 +4,7 @@ import type { NowPlaying, Player } from "../player/player.js";
 import type { UpnpDevice } from "../upnp/description.js";
 import { Equalizer } from "./Equalizer.js";
 import { formatTime, VOLUME_STEP } from "./format.js";
+import { isVolumeKey } from "./screen.js";
 import { useDeviceControl } from "./useDeviceControl.js";
 
 interface Props {
@@ -166,8 +167,14 @@ function Panel({
 }: PanelProps) {
 	const { columns } = useWindowSize();
 
+	useInput((input, key) => {
+		if (isVolumeKey(input, key)) {
+			onVolume?.(input === "p" ? VOLUME_STEP : -VOLUME_STEP);
+		}
+	});
 	useInput(
 		(input, key) => {
+			if (isVolumeKey(input, key)) return;
 			if (key.escape || key.tab) onLeave();
 			else if (input === " " || input === "p" || key.return) onToggle?.();
 			else if (input === "s") onStop?.();
