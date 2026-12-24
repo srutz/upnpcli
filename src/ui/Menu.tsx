@@ -1,5 +1,5 @@
 import { Box, Text, useWindowSize } from "ink";
-import { useContext, useState } from "react";
+import { type ReactNode, useContext, useState } from "react";
 import { ScreenContext, useScreenInput } from "./screen.js";
 
 export interface MenuItem<T> {
@@ -8,6 +8,15 @@ export interface MenuItem<T> {
 	hint?: string;
 }
 
+/** Fits "1:02:05" and a gap. */
+const DETAIL_WIDTH = 9;
+/** Cursor and the margins of the app. */
+const EDGE_WIDTH = 4;
+
+const longest = (texts: (string | undefined)[]) =>
+	// Not Math.max(...): a music library can exceed the argument limit.
+	texts.reduce<number>((width, text) => Math.max(width, text?.length ?? 0), 0);
+
 interface Props<T> {
 	items: MenuItem<T>[];
 	initialValue?: T;
@@ -15,6 +24,8 @@ interface Props<T> {
 	typing?: boolean;
 	/** Rows the screen shows above the menu, if more than two or three. */
 	rowsAbove?: number;
+	/** Short column after the label; labels then use all the width there is. */
+	detail?: (value: T) => ReactNode;
 	onSelect: (value: T) => void;
 	onBack?: () => void;
 }
@@ -25,12 +36,13 @@ export function Menu<T extends string>({
 	initialValue,
 	typing = false,
 	rowsAbove = 0,
+	detail,
 	onSelect,
 	onBack,
 }: Props<T>) {
 	// Track the value rather than the index: lists can change during a scan.
 	const [selected, setSelected] = useState(initialValue);
-	const { rows } = useWindowSize();
+	const { rows, columns } = useWindowSize();
 	const { reservedRows, seeking } = useContext(ScreenContext);
 
 	const index = Math.max(
@@ -67,10 +79,19 @@ export function Menu<T extends string>({
 		Math.min(index - Math.floor(visible / 2), items.length - visible),
 	);
 	const shown = items.slice(start, start + visible);
+	let maxLabelWidth = 40;
+	if (detail) {
+		const free = columns - EDGE_WIDTH - DETAIL_WIDTH;
+		const hintWidth = Math.min(
+			longest(items.map((item) => item.hint)),
+			Math.floor(columns * 0.3),
+		);
+		// On narrow terminals the hint gives way first.
+		maxLabelWidth = Math.max(Math.min(40, free), free - hintWidth);
+	}
 	const labelWidth = Math.min(
-		40,
-		// Not Math.max(...): a music library can exceed the argument limit.
-		items.reduce((width, item) => Math.max(width, item.label.length), 0) + 2,
+		maxLabelWidth,
+		longest(items.map((item) => item.label)) + 2,
 	);
 
 	return (
@@ -91,6 +112,16 @@ export function Menu<T extends string>({
 								{item.label}
 							</Text>
 						</Box>
+						{detail && (
+							<Box
+								width={DETAIL_WIDTH}
+								paddingRight={2}
+								flexShrink={0}
+								justifyContent="flex-end"
+							>
+								{detail(item.value)}
+							</Box>
+						)}
 						<Text dimColor wrap="truncate">
 							{item.hint}
 						</Text>

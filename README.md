@@ -49,7 +49,7 @@ Choose **Media library → Add folder…** and type or paste a path (`Tab` compl
 
 Select a folder to remove it from the library; your files are never changed.
 
-**Search music** finds tracks whose path inside the library folder contains all the words you type, in any order. It uses file and folder names, not the tags inside the files. Hidden files and folders are skipped.
+**Search music** finds tracks whose path inside the library folder contains all the words you type, in any order. It uses file and folder names, not the tags inside the files. Hidden files and folders are skipped. Track lengths are shown if [ffmpeg](https://ffmpeg.org) (with `ffprobe`) is in your `PATH`.
 
 Separate terms with commas to find tracks that match any of them, and put `!` before a term to exclude it:
 

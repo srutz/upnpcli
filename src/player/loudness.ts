@@ -1,6 +1,7 @@
 import { execFile, spawn } from "node:child_process";
 import { pipeline } from "node:stream/promises";
 import { promisify } from "node:util";
+import { probeDuration } from "./duration.js";
 
 const run = promisify(execFile);
 
@@ -53,14 +54,10 @@ export async function checkFfmpeg(): Promise<void> {
 
 /** The size of a track as a boosted WAV file. */
 export async function boostedSize(path: string): Promise<number> {
-	const { stdout } = await run("ffprobe", [
-		...["-v", "quiet", "-protocol_whitelist", "file"],
-		...["-show_entries", "format=duration", "-of", "csv=p=0", path],
-	]).catch((error) => {
+	const duration = await probeDuration(path).catch((error) => {
 		throw explain(error);
 	});
-	const duration = Number.parseFloat(stdout);
-	if (!(duration > 0)) throw explain(undefined);
+	if (!duration) throw explain(undefined);
 	return HEADER_BYTES + Math.round(duration * SAMPLE_RATE) * FRAME_BYTES;
 }
 

@@ -8,6 +8,7 @@ import { trackCount } from "./LibraryScreen.js";
 import { MediaDetails } from "./MediaDetails.js";
 import { Menu } from "./Menu.js";
 import { TextInput } from "./TextInput.js";
+import { TrackLength } from "./TrackLength.js";
 import type { Playback } from "./usePlayer.js";
 
 interface Props {
@@ -72,6 +73,7 @@ export function TracksScreen({
 				items={items}
 				initialValue={lastPath}
 				typing
+				detail={(path) => <TrackLength path={path} />}
 				onSelect={(path) => {
 					setLastPath(path);
 					setOpenPath(path);
