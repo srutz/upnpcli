@@ -1,7 +1,9 @@
 import { Box, Text } from "ink";
+import { useContext } from "react";
 import type { Media } from "../player/media.js";
 import type { UpnpDevice } from "../upnp/description.js";
 import { Menu, type MenuItem } from "./Menu.js";
+import { ScreenContext } from "./screen.js";
 import type { Playback } from "./usePlayer.js";
 
 interface Props {
@@ -30,6 +32,7 @@ export function MediaDetails({
 	onBack,
 }: Props) {
 	const { player, current } = playback;
+	const { focusControls } = useContext(ScreenContext);
 
 	const items: MenuItem<string>[] = renderers.map((device) => ({
 		value: device.udn,
@@ -68,7 +71,10 @@ export function MediaDetails({
 						else if (value === ACTION) action?.onSelect();
 						else {
 							const device = renderers.find((d) => d.udn === value);
-							if (device) player.play(media, device);
+							if (device) {
+								player.play(media, device);
+								focusControls();
+							}
 						}
 					}}
 					onBack={onBack}

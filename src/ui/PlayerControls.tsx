@@ -15,8 +15,8 @@ interface Props {
 	/** The device to control while we play nothing. */
 	idleDevice?: UpnpDevice;
 	player: Player;
-	/** Whether to show the equalizer while we play something. */
-	equalizer: boolean;
+	/** Height of the equalizer; 0 hides it. */
+	equalizerRows: number;
 	/** Whether the controls have the keyboard. */
 	focused: boolean;
 	/** Keys that work while the controls are not focused. */
@@ -36,7 +36,7 @@ export function PlayerControls({
 	last,
 	idleDevice,
 	player,
-	equalizer,
+	equalizerRows,
 	...panel
 }: Props) {
 	if (current) {
@@ -56,7 +56,9 @@ export function PlayerControls({
 				onSeek={(seconds) => player.seekBy(seconds)}
 				onVolume={(change) => player.changeVolume(change)}
 			>
-				{equalizer && <Equalizer current={current} />}
+				{equalizerRows > 0 && (
+					<Equalizer current={current} height={equalizerRows} />
+				)}
 			</Panel>
 		);
 	}

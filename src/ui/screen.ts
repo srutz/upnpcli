@@ -8,12 +8,15 @@ export interface ScreenState {
 	reservedRows: number;
 	/** True while ← and → skip within the playing track. */
 	seeking: boolean;
+	/** Gives the keyboard to the player controls. */
+	focusControls: () => void;
 }
 
 export const ScreenContext = createContext<ScreenState>({
 	focused: true,
 	reservedRows: 0,
 	seeking: false,
+	focusControls: () => {},
 });
 
 /**

@@ -63,7 +63,7 @@ Separate terms with commas to find tracks that match any of them, and put `!` be
 
 Open a track in **Search music** and choose a device to play it on. Your favorite music device is listed first. One track plays at a time.
 
-The player controls are always shown at the top of the screen; **Settings → Player position** moves them to the bottom. While upnpcli plays nothing, they show and control the device it played on last, or else your favorite music device, even if another app started the playback. Press `Tab` to use them, also from the search, and `Tab` or `Esc` to leave them again:
+The player controls are always shown at the top of the screen; **Settings → Player position** moves them to the bottom. While upnpcli plays nothing, they show and control the device it played on last, or else your favorite music device, even if another app started the playback. They get the keyboard when you start a track or station. Otherwise press `Tab` to use them, also from the search, and `Tab` or `Esc` to leave them again:
 
 | Key | Action |
 | --- | --- |
@@ -84,7 +84,7 @@ Stations come from the community directory [Radio Browser](https://www.radio-bro
 
 ### Equalizer
 
-Turn on **Settings → Show equalizer** to see moving bars above the player controls, from low to high tones. It only shows the sound and doesn't change it. It needs [ffmpeg](https://ffmpeg.org) in your `PATH` and a terminal with at least 24 rows.
+Turn on **Settings → Show equalizer** to see moving bars above the player controls, from low to high tones. It only shows the sound and doesn't change it. It needs [ffmpeg](https://ffmpeg.org) in your `PATH` and a terminal with at least 24 rows. The bars are twice as high while you use the player controls, if the terminal has at least 28 rows.
 
 The bars follow the position the device reports, so they can be slightly ahead or behind. They are shown only for music and radio played by upnpcli, not for playback started by another app.
 

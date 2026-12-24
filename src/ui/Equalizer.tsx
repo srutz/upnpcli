@@ -3,10 +3,18 @@ import { useEffect, useState } from "react";
 import type { NowPlaying } from "../player/player.js";
 import { Spectrum } from "../player/spectrum.js";
 
-/** Terminal rows the equalizer takes up. */
-export const EQUALIZER_ROWS = 4;
-/** In a smaller terminal, there would be no room left for the screens. */
-export const EQUALIZER_MIN_TERMINAL_ROWS = 24;
+const NORMAL_ROWS = 4;
+/** While the player controls are focused. */
+const FOCUSED_ROWS = 2 * NORMAL_ROWS;
+/** Rows needed for everything else; with less, the screens don't fit. */
+const OTHER_ROWS = 20;
+
+/** Terminal rows the equalizer takes up; 0 if there is no room for it. */
+export function equalizerRows(terminalRows: number, focused: boolean): number {
+	const room = terminalRows - OTHER_ROWS;
+	if (focused && room >= FOCUSED_ROWS) return FOCUSED_ROWS;
+	return room >= NORMAL_ROWS ? NORMAL_ROWS : 0;
+}
 
 const FRAME_MS = 66;
 const MAX_BANDS = 32;
@@ -17,7 +25,13 @@ const BLOCKS = " ▁▂▃▄▅▆▇█";
 const ROW_COLORS = ["red", "yellow", "green", "green"];
 
 /** Moving bars for the music we are playing, from low to high tones. */
-export function Equalizer({ current }: { current: NowPlaying }) {
+export function Equalizer({
+	current,
+	height,
+}: {
+	current: NowPlaying;
+	height: number;
+}) {
 	const { audio } = current.media;
 	const { columns } = useWindowSize();
 	const [spectrum, setSpectrum] = useState<Spectrum>();
@@ -33,7 +47,7 @@ export function Equalizer({ current }: { current: NowPlaying }) {
 
 	if (spectrum?.error) {
 		return (
-			<Box height={EQUALIZER_ROWS}>
+			<Box height={height}>
 				<Text color="yellow" wrap="truncate">
 					{spectrum.error}
 				</Text>
@@ -48,11 +62,13 @@ export function Equalizer({ current }: { current: NowPlaying }) {
 	);
 	const levels = spectrum?.levels(bands) ?? [];
 	return (
-		<Box flexDirection="column" height={EQUALIZER_ROWS}>
-			{ROW_COLORS.map((color, row) => {
-				const below = EQUALIZER_ROWS - 1 - row;
+		<Box flexDirection="column" height={height}>
+			{Array.from({ length: height }, (_, row) => {
+				const color =
+					ROW_COLORS[Math.floor((row / height) * ROW_COLORS.length)];
+				const below = height - 1 - row;
 				const line = levels.map((level) => {
-					const eighths = Math.round((level * EQUALIZER_ROWS - below) * 8);
+					const eighths = Math.round((level * height - below) * 8);
 					const block = BLOCKS[Math.max(0, Math.min(8, eighths))] ?? " ";
 					return `${block}${block} `;
 				});

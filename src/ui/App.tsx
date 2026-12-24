@@ -13,7 +13,7 @@ import {
 import { isRenderer } from "../upnp/description.js";
 import { AddFolderScreen } from "./AddFolderScreen.js";
 import { DevicesScreen } from "./DevicesScreen.js";
-import { EQUALIZER_MIN_TERMINAL_ROWS, EQUALIZER_ROWS } from "./Equalizer.js";
+import { equalizerRows } from "./Equalizer.js";
 import { FindFoldersScreen } from "./FindFoldersScreen.js";
 import { LibraryScreen, trackCount } from "./LibraryScreen.js";
 import { Menu } from "./Menu.js";
@@ -118,10 +118,8 @@ export function App() {
 		renderers.find(({ udn }) => udn === last?.device.udn) ??
 		renderers.find(({ udn }) => udn === favoriteUdn);
 
-	const showEqualizer =
-		settings.equalizer &&
-		current !== undefined &&
-		rows >= EQUALIZER_MIN_TERMINAL_ROWS;
+	const shownEqualizerRows =
+		settings.equalizer && current ? equalizerRows(rows, controlsFocused) : 0;
 
 	// Where text is typed, letters are not shortcuts.
 	const typing =
@@ -217,7 +215,7 @@ export function App() {
 			last={last}
 			idleDevice={idleDevice}
 			player={player}
-			equalizer={showEqualizer}
+			equalizerRows={shownEqualizerRows}
 			focused={controlsFocused}
 			hint={controlsHint}
 			onLeave={() => setControlsFocused(false)}
@@ -238,8 +236,8 @@ export function App() {
 				value={{
 					focused: !controlsFocused,
 					seeking,
-					reservedRows:
-						CHROME_ROWS + CONTROLS_ROWS + (showEqualizer ? EQUALIZER_ROWS : 0),
+					reservedRows: CHROME_ROWS + CONTROLS_ROWS + shownEqualizerRows,
+					focusControls: () => setControlsFocused(true),
 				}}
 			>
 				{screen === "main" && (
