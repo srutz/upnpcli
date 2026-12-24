@@ -12,11 +12,19 @@ import { extname } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream } from "node:stream/web";
+import {
+	boostedSize,
+	boostedStream,
+	boostedTrack,
+	checkFfmpeg,
+} from "./loudness.js";
 
 const CONNECT_TIMEOUT_MS = 10_000;
 
 export interface MediaServer {
 	url: string;
+	/** Of what is sent, which can differ from the original. */
+	mimeType: string;
 	close: () => void;
 }
 
@@ -72,6 +80,37 @@ function parseRange(
 	return start <= end ? { start, end } : null;
 }
 
+/** Answers with the requested part of `size` bytes, which `read` provides. */
+async function sendBytes(
+	size: number,
+	mimeType: string,
+	read: (start: number, end: number) => AsyncIterable<Uint8Array>,
+	request: IncomingMessage,
+	response: ServerResponse,
+): Promise<void> {
+	const range = parseRange(request.headers.range, size);
+	if (range === null) {
+		response.writeHead(416, { "Content-Range": `bytes */${size}` }).end();
+		return;
+	}
+	const { start, end } = range ?? { start: 0, end: size - 1 };
+	response.writeHead(range ? 206 : 200, {
+		"Content-Type": mimeType,
+		"Content-Length": end - start + 1,
+		"Accept-Ranges": "bytes",
+		...(range && { "Content-Range": `bytes ${start}-${end}/${size}` }),
+		// DLNA devices may refuse files without these. OP=01: seeking by bytes.
+		"transferMode.dlna.org": "Streaming",
+		"contentFeatures.dlna.org":
+			"DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000",
+	});
+	if (request.method === "HEAD" || size === 0) {
+		response.end();
+		return;
+	}
+	await pipeline(read(start, end), response);
+}
+
 async function sendFile(
 	path: string,
 	mimeType: string,
@@ -81,28 +120,11 @@ async function sendFile(
 	const file = await open(path);
 	try {
 		const { size } = await file.stat();
-		const range = parseRange(request.headers.range, size);
-		if (range === null) {
-			response.writeHead(416, { "Content-Range": `bytes */${size}` }).end();
-			return;
-		}
-		const { start, end } = range ?? { start: 0, end: size - 1 };
-		response.writeHead(range ? 206 : 200, {
-			"Content-Type": mimeType,
-			"Content-Length": end - start + 1,
-			"Accept-Ranges": "bytes",
-			...(range && { "Content-Range": `bytes ${start}-${end}/${size}` }),
-			// DLNA devices may refuse files without these. OP=01: seeking by bytes.
-			"transferMode.dlna.org": "Streaming",
-			"contentFeatures.dlna.org":
-				"DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000",
-		});
-		if (request.method === "HEAD" || size === 0) {
-			response.end();
-			return;
-		}
-		await pipeline(
-			file.createReadStream({ start, end, autoClose: false }),
+		await sendBytes(
+			size,
+			mimeType,
+			(start, end) => file.createReadStream({ start, end, autoClose: false }),
+			request,
 			response,
 		);
 	} finally {
@@ -141,6 +163,7 @@ async function sendStream(
 	url: string,
 	mimeType: string,
 	tap: StreamTap,
+	loudness: number,
 	request: IncomingMessage,
 	response: ServerResponse,
 ): Promise<void> {
@@ -165,23 +188,47 @@ async function sendStream(
 	if (!body) throw new Error("the station sends nothing");
 	response.writeHead(200, headers);
 	const observe = tap.connect();
+	const observed = async function* (chunks: AsyncIterable<Uint8Array>) {
+		for await (const chunk of chunks) {
+			observe(chunk);
+			yield chunk;
+		}
+	};
+	const audio = observed(Readable.fromWeb(body as ReadableStream));
 	await pipeline(
-		Readable.fromWeb(body as ReadableStream),
-		async function* (chunks: AsyncIterable<Uint8Array>) {
-			for await (const chunk of chunks) {
-				observe(chunk);
-				yield chunk;
-			}
-		},
+		loudness > 0 ? boostedStream(audio, loudness) : audio,
 		response,
 	);
 }
 
 /** Serves a local file to the device at `host`. */
-export const serveTrack = (path: string, mimeType: string, host: string) =>
-	serve(host, extname(path).toLowerCase(), (request, response) =>
-		sendFile(path, mimeType, request, response),
+export async function serveTrack(
+	path: string,
+	mimeType: string,
+	host: string,
+	loudness: number,
+): Promise<MediaServer> {
+	if (loudness === 0) {
+		return serve(
+			host,
+			extname(path).toLowerCase(),
+			mimeType,
+			(request, response) => sendFile(path, mimeType, request, response),
+		);
+	}
+	await checkFfmpeg();
+	const size = await boostedSize(path);
+	// WAV has a known size, so devices can seek in it.
+	return serve(host, ".wav", "audio/wav", (request, response) =>
+		sendBytes(
+			size,
+			"audio/wav",
+			(start, end) => boostedTrack(path, loudness, size, start, end),
+			request,
+			response,
+		),
 	);
+}
 
 /**
  * Relays a radio station to the device at `host`: many devices can't play from
@@ -192,13 +239,16 @@ export async function serveStream(
 	mimeType: string,
 	host: string,
 	tap: StreamTap,
+	loudness: number,
 ): Promise<MediaServer> {
+	if (loudness > 0) await checkFfmpeg();
 	// Try it first: a device wouldn't tell why it can't play.
 	const trial = new AbortController();
 	await openStream(url, trial.signal);
 	trial.abort();
-	return serve(host, "", (request, response) =>
-		sendStream(url, mimeType, tap, request, response),
+	const sentType = loudness > 0 ? "audio/mpeg" : mimeType;
+	return serve(host, "", sentType, (request, response) =>
+		sendStream(url, sentType, tap, loudness, request, response),
 	);
 }
 
@@ -209,6 +259,7 @@ export async function serveStream(
 async function serve(
 	host: string,
 	extension: string,
+	mimeType: string,
 	send: (request: IncomingMessage, response: ServerResponse) => Promise<void>,
 ): Promise<MediaServer> {
 	const address = await localAddressFor(host);
@@ -233,6 +284,7 @@ async function serve(
 	const { port } = server.address() as AddressInfo;
 	return {
 		url: `http://${address}:${port}${urlPath}`,
+		mimeType,
 		close: () => {
 			server.close();
 			server.closeAllConnections();

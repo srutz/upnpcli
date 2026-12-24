@@ -1,6 +1,7 @@
 import { Box, Text, useAnimation, useApp, useInput, useWindowSize } from "ink";
 import { useEffect, useState } from "react";
 import { contains } from "../library/folders.js";
+import { MAX_LOUDNESS } from "../player/loudness.js";
 import type { NowPlaying } from "../player/player.js";
 import {
 	type Favorite,
@@ -81,6 +82,7 @@ function initialSettings(): { settings: Settings; problem?: string } {
 				musicFolders: [],
 				stations: [],
 				equalizer: false,
+				loudness: 0,
 				playerPosition: "top",
 			},
 			problem: `Ignoring ${settingsPath} (changing a setting overwrites it): ${message(error)}`,
@@ -106,6 +108,10 @@ export function App() {
 		if (current) setLast(current);
 	}, [current]);
 
+	useEffect(() => {
+		player.setLoudness(settings.loudness);
+	}, [player, settings.loudness]);
+
 	const favoriteUdn = settings.favorites.music?.udn;
 	const renderers = network.devices
 		.filter(isRenderer)
@@ -127,6 +133,7 @@ export function App() {
 	useInput(
 		(input) => {
 			if (input === "q") exit();
+			if (input === "b") nextLoudness();
 			if (input === "r") {
 				if (screen === "library") library.rescan();
 				else network.rescan();
@@ -164,7 +171,7 @@ export function App() {
 		screen !== "addFolder" && "tab controls",
 		(current || idleDevice) && "ctrl+p/n volume",
 		seeking && `←→ skip ${SEEK_SECONDS}s`,
-		!typing && current && "p pause/resume · s stop",
+		!typing && current && "p pause/resume · s stop · b loudness",
 	]
 		.filter(Boolean)
 		.join(" · ");
@@ -184,6 +191,11 @@ export function App() {
 			});
 		}
 	};
+
+	const nextLoudness = () =>
+		changeSettings({
+			loudness: (settings.loudness + 1) % (MAX_LOUDNESS + 1),
+		});
 
 	const setFavorite = (key: FavoriteKey, favorite: Favorite | undefined) =>
 		changeSettings({ favorites: { ...settings.favorites, [key]: favorite } });
@@ -216,6 +228,7 @@ export function App() {
 			idleDevice={idleDevice}
 			player={player}
 			equalizerRows={shownEqualizerRows}
+			loudness={settings.loudness}
 			focused={controlsFocused}
 			hint={controlsHint}
 			onLeave={() => setControlsFocused(false)}
@@ -269,7 +282,7 @@ export function App() {
 							{
 								value: "settings",
 								label: "Settings",
-								hint: "favorite devices, player position, equalizer",
+								hint: "favorite devices, player position, equalizer, loudness",
 							},
 							{ value: "quit", label: "Quit" },
 						]}
@@ -347,6 +360,7 @@ export function App() {
 						scanning={network.scanning}
 						onChange={setFavorite}
 						onEqualizer={(equalizer) => changeSettings({ equalizer })}
+						onLoudness={nextLoudness}
 						onPlayerPosition={(playerPosition) =>
 							changeSettings({ playerPosition })
 						}

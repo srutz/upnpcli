@@ -21,6 +21,8 @@ export interface PlayerState {
 
 interface Session {
 	now: NowPlaying;
+	/** The level it was started with. */
+	loudness: number;
 	transport?: AvTransport;
 	server?: MediaServer;
 	/** The device has our media, so it must be stopped at the end. */
@@ -43,6 +45,7 @@ export class Player {
 	readonly #onChange: (state: PlayerState) => void;
 	#session: Session | undefined;
 	#timer: NodeJS.Timeout | undefined;
+	#loudness = 0;
 	/** Commands run one after the other, so that they can't overtake each other. */
 	#queue: Promise<void> = Promise.resolve();
 
@@ -50,10 +53,13 @@ export class Player {
 		this.#onChange = onChange;
 	}
 
-	play(media: Media, device: UpnpDevice): void {
+	/** `position` is where to start, in seconds. */
+	play(media: Media, device: UpnpDevice, position?: number): void {
 		const previous = this.#session;
 		const session: Session = {
 			now: { media, device, status: "starting" },
+			loudness: this.#loudness,
+			wantedPosition: position,
 			loaded: false,
 			startedAt: Date.now(),
 			failedPolls: 0,
@@ -66,9 +72,31 @@ export class Player {
 		}, session);
 	}
 
+	/** 0 is the original sound, higher levels have more bass. Works for what is playing. */
+	setLoudness(loudness: number): void {
+		this.#loudness = loudness;
+		const session = this.#session;
+		// If paused, this waits until it is resumed.
+		if (session && session.now.status !== "paused")
+			this.#applyLoudness(session);
+	}
+
+	/** Starts over at the same position if the loudness was changed. */
+	#applyLoudness(session: Session): boolean {
+		if (session.loudness === this.#loudness) return false;
+		const { media, device, position } = session.now;
+		this.play(
+			media,
+			device,
+			media.live ? undefined : (session.wantedPosition ?? position),
+		);
+		return true;
+	}
+
 	togglePause(): void {
 		const session = this.#session;
 		if (!session) return;
+		if (session.now.status === "paused" && this.#applyLoudness(session)) return;
 		this.#adjust(session, async (transport) => {
 			const { media, status } = session.now;
 			if (status === "playing") {
@@ -153,7 +181,7 @@ export class Player {
 		const { media, device } = session.now;
 		const transport = new AvTransport(device);
 		session.transport = transport;
-		session.server = await media.serve(transport.host);
+		session.server = await media.serve(transport.host, session.loudness);
 		// Connecting to a station can take a while.
 		if (this.#session !== session) return;
 		session.loaded = true;
@@ -165,9 +193,10 @@ export class Player {
 	}
 
 	async #load(session: Session, transport: AvTransport): Promise<void> {
-		const { title, mimeType, live } = session.now.media;
+		const { title, live } = session.now.media;
 		if (!session.server) return;
-		await transport.load(session.server.url, title, mimeType, live);
+		const { url, mimeType } = session.server;
+		await transport.load(url, title, mimeType, live);
 	}
 
 	#schedulePoll(session: Session): void {
@@ -209,6 +238,12 @@ export class Player {
 			}
 			if (state === "PLAYING") {
 				this.#update(session, { status: "playing", ...progress });
+				// Many devices can seek only once they play.
+				const wanted = session.wantedPosition;
+				if (!started && wanted !== undefined) {
+					session.wantedPosition = undefined;
+					await transport.seek(wanted).catch(() => {});
+				}
 			} else if (state === "PAUSED_PLAYBACK") {
 				this.#update(session, { status: "paused", ...progress });
 			} else if (state === "STOPPED" || state === "NO_MEDIA_PRESENT") {

@@ -22,6 +22,7 @@ const FAVORITES: {
 
 const NONE = "none";
 const EQUALIZER = "equalizer";
+const LOUDNESS = "loudness";
 const PLAYER_POSITION = "playerPosition";
 
 interface Props {
@@ -30,6 +31,8 @@ interface Props {
 	scanning: boolean;
 	onChange: (key: FavoriteKey, favorite: Favorite | undefined) => void;
 	onEqualizer: (shown: boolean) => void;
+	/** Switches to the next level. */
+	onLoudness: () => void;
 	onPlayerPosition: (position: Settings["playerPosition"]) => void;
 	onBack: () => void;
 }
@@ -40,6 +43,7 @@ export function SettingsScreen({
 	scanning,
 	onChange,
 	onEqualizer,
+	onLoudness,
 	onPlayerPosition,
 	onBack,
 }: Props) {
@@ -49,7 +53,12 @@ export function SettingsScreen({
 
 	if (!editing) {
 		return (
-			<Menu<FavoriteKey | typeof EQUALIZER | typeof PLAYER_POSITION>
+			<Menu<
+				| FavoriteKey
+				| typeof EQUALIZER
+				| typeof LOUDNESS
+				| typeof PLAYER_POSITION
+			>
 				key="favorites"
 				items={[
 					...FAVORITES.map(({ key, label }) => {
@@ -74,11 +83,23 @@ export function SettingsScreen({
 						label: "Show equalizer",
 						hint: settings.equalizer ? "on" : "off (needs ffmpeg)",
 					},
+					{
+						value: LOUDNESS,
+						label: "Loudness",
+						hint:
+							settings.loudness > 0
+								? `level ${settings.loudness}`
+								: "normal (levels need ffmpeg)",
+					},
 				]}
 				initialValue={lastKey}
 				onSelect={(key) => {
 					if (key === EQUALIZER) {
 						onEqualizer(!settings.equalizer);
+						return;
+					}
+					if (key === LOUDNESS) {
+						onLoudness();
 						return;
 					}
 					if (key === PLAYER_POSITION) {

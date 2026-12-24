@@ -38,6 +38,7 @@ npm install -g .
 | `Tab` | Go to the player controls |
 | `p` | Pause or resume the music |
 | `s` | Stop the music |
+| `b` | Loudness: normal, 1, 2, 3 |
 | `q` | Quit |
 
 While you type a folder or a search, letters are text rather than shortcuts; `Esc` goes back and `Ctrl+U` clears the line.
@@ -74,7 +75,7 @@ The player controls are always shown at the top of the screen; **Settings → Pl
 
 `Ctrl`+`P` / `Ctrl`+`N` turn the volume up / down from any screen, even while you type in a search, without pressing `Tab` first.
 
-The device streams the file from your computer, so the music stops when you quit upnpcli, and a firewall must not block incoming connections from your network to Node.js. Files are sent as they are: whether a format plays depends on the device.
+The device streams the file from your computer, so the music stops when you quit upnpcli, and a firewall must not block incoming connections from your network to Node.js. Files are sent as they are, unless loudness is on: whether a format plays depends on the device.
 
 ### Internet radio
 
@@ -88,13 +89,25 @@ Turn on **Settings → Show equalizer** to see moving bars above the player cont
 
 The bars follow the position the device reports, so they can be slightly ahead or behind. They are shown only for music and radio played by upnpcli, not for playback started by another app.
 
+### Loudness
+
+Press `b` to switch between the normal sound and three levels with more bass and a little more treble, for the music and radio played by upnpcli. It is also under **Settings → Loudness**. While you type in a search, press `Tab` first. Music that is playing starts over at the same position, so there is a short gap. If it is paused, the change applies when you resume.
+
+| Level | Bass (around and below 100 Hz) | Treble |
+| --- | --- | --- |
+| 1 | +5 dB | +2 dB |
+| 2 | +9 dB | +3 dB |
+| 3 | +13 dB | +4 dB |
+
+Everything is turned down a bit first, to avoid distortion. The levels need [ffmpeg](https://ffmpeg.org) in your `PATH`, and send tracks as WAV and radio as MP3 instead of the original format. The sound settings of your devices are not changed, and the equalizer keeps showing the original sound.
+
 ### Controlling a device
 
 Open a player under **Devices** to see what it is doing and to play, pause, stop or change its volume (also with `+` and `-`). This works no matter which app started the playback.
 
 ### Settings
 
-Favorites, music folders, saved stations, the player position and the equalizer option are stored in:
+Favorites, music folders, saved stations, the player position, the equalizer and the loudness are stored in:
 
 - Linux and macOS: `~/.config/upnpcli/settings.json`
 - Windows: `%APPDATA%\upnpcli\settings.json`

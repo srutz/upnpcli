@@ -19,8 +19,8 @@ export interface Media {
 	/** Has no end, and can't be rewound or continued where it was paused. */
 	live: boolean;
 	audio: AudioSource;
-	/** Makes it available to the device at `host`. */
-	serve: (host: string) => Promise<MediaServer>;
+	/** Makes it available to the device at `host`, at a loudness level. */
+	serve: (host: string, loudness: number) => Promise<MediaServer>;
 }
 
 export function trackMedia(track: Track): Media {
@@ -30,7 +30,7 @@ export function trackMedia(track: Track): Media {
 		mimeType,
 		live: false,
 		audio: { type: "file", path: track.path },
-		serve: (host) => serveTrack(track.path, mimeType, host),
+		serve: (host, loudness) => serveTrack(track.path, mimeType, host, loudness),
 	};
 }
 
@@ -41,6 +41,6 @@ export function stationMedia({ name, url, mimeType }: Station): Media {
 		mimeType,
 		live: true,
 		audio: { type: "stream", tap },
-		serve: (host) => serveStream(url, mimeType, host, tap),
+		serve: (host, loudness) => serveStream(url, mimeType, host, tap, loudness),
 	};
 }

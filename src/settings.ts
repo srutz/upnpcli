@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { z } from "zod";
+import { MAX_LOUDNESS } from "./player/loudness.js";
 import { stationSchema } from "./radio/stations.js";
 
 const favoriteSchema = z.object({
@@ -25,6 +26,8 @@ const settingsSchema = z.object({
 	stations: z.array(stationSchema).default([]),
 	/** Whether to show moving bars while playing. Needs ffmpeg. */
 	equalizer: z.boolean().default(false),
+	/** 0 is the original sound, higher levels have more bass. Needs ffmpeg. */
+	loudness: z.int().min(0).max(MAX_LOUDNESS).default(0),
 	/** Where on the screen the player controls are. */
 	playerPosition: z.enum(["top", "bottom"]).default("top"),
 });

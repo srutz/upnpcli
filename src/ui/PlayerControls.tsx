@@ -17,6 +17,7 @@ interface Props {
 	player: Player;
 	/** Height of the equalizer; 0 hides it. */
 	equalizerRows: number;
+	loudness: number;
 	/** Whether the controls have the keyboard. */
 	focused: boolean;
 	/** Keys that work while the controls are not focused. */
@@ -83,7 +84,7 @@ export function PlayerControls({
 	);
 }
 
-type PanelState = Pick<Props, "focused" | "hint" | "onLeave">;
+type PanelState = Pick<Props, "loudness" | "focused" | "hint" | "onLeave">;
 
 interface IdleProps extends PanelState {
 	device: UpnpDevice;
@@ -150,6 +151,7 @@ interface PanelProps extends PanelState {
 }
 
 function Panel({
+	loudness,
 	focused,
 	hint,
 	onLeave,
@@ -219,6 +221,7 @@ function Panel({
 				{position === undefined ? "–:––" : formatTime(position)}
 				{duration ? ` / ${formatTime(duration)}` : ""}
 				<Text dimColor> · volume {volume ?? "–"}</Text>
+				{loudness > 0 && <Text color="magenta"> · loudness {loudness}</Text>}
 			</Text>
 			{error ? (
 				<Text color="yellow" wrap="truncate">
@@ -228,7 +231,7 @@ function Panel({
 				// Never empty, which would change the height.
 				<Text dimColor wrap="truncate">
 					{(focused
-						? `space play/pause · ${live ? "" : "←→ seek · "}↑↓ volume · s stop · esc leave`
+						? `space play/pause · ${live ? "" : "←→ seek · "}↑↓ volume · b loudness · s stop · esc leave`
 						: hint) || " "}
 				</Text>
 			)}
